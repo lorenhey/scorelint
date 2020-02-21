@@ -1,8 +1,17 @@
 [project]
 name = "scorelint"
 version = "2.0.0"
-description = "Semantic MusicXML Linter, Engraving Quality Inspector & Exact Rational Timing Workbench"
+description = "Semantic linter for digital music scores (MusicXML) using exact rational timing"
 readme = "README.md"
+requires-python = ">=3.12"
+license = { file = "LICENSE" }
+classifiers = [
+    "Intended Audience :: Developers",
+    "License :: CC0 1.0 Universal (CC0 1.0) Public Domain Dedication",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Multimedia :: Sound/Audio",
+]
 dependencies = [
     "colorama>=0.4.6",
     "lxml",
