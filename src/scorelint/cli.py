@@ -43,6 +43,10 @@ def cmd_lint(args):
         
         if not context.findings:
             print(f"{Fore.GREEN}No problems found.{Style.RESET_ALL}")
+            if args.html_report:
+                from scorelint.report.html import generate_html_report
+                generate_html_report(context, args.html_report)
+                print(f"HTML report generated at {args.html_report}")
             sys.exit(0)
             
         for f in context.findings:

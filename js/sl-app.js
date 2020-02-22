@@ -83,6 +83,8 @@
     const scoreSelect = document.getElementById('scoreSelect');
     if (scoreSelect) {
       scoreSelect.addEventListener('change', e => {
+        setNotice('loadNotice', '', false);
+        setNotice('actionNotice', '', false);
         selectMainScore(e.target.value);
       });
     }
