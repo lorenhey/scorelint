@@ -1,5 +1,5 @@
 /**
- * ScoreLint Proof-Sheet Staff Renderer v2.0.0
+ * ScoreLint Proof-Sheet Staff Renderer v0.8.2
  * Draws 5-line notation staves using classic light/dark black-and-white palette.
  * Dedicated to the Public Domain under CC0 1.0 Universal:
  * https://creativecommons.org/publicdomain/zero/1.0/
@@ -181,7 +181,8 @@
     ctx.restore();
   }
 
-  function drawScoreProofSheet(canvas, score, lintResult) {
+  function drawScoreProofSheet(canvas, score, lintResult, lang = 'es') {
+    const isEs = lang === 'es';
     if (!canvas || !score || !Array.isArray(score.parts) || score.parts.length === 0) return;
 
     syncPaletteFromCss();
@@ -343,7 +344,7 @@
           ctx.fillStyle = hasError ? PALETTE.errorStroke : PALETTE.warnStroke;
           ctx.font = 'bold 10px Consolas, "Liberation Mono", monospace';
           ctx.textAlign = 'right';
-          ctx.fillText(hasError ? 'ERROR' : 'WARNING', mx + measureW - 6, bandTop + 21);
+          ctx.fillText(hasError ? 'ERROR' : (isEs ? 'AVISO' : 'WARNING'), mx + measureW - 6, bandTop + 21);
         }
 
         // Barline (final double bar on last measure)
@@ -391,7 +392,7 @@
           ctx.font = 'italic 11px Georgia, serif';
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
-          ctx.fillText('(empty measure)', mx + measureW / 2, midY);
+          ctx.fillText(isEs ? '(compás vacío)' : '(empty measure)', mx + measureW / 2, midY);
           return;
         }
 

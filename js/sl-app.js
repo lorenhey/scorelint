@@ -1,5 +1,6 @@
 /**
- * ScoreLint Browser Application Controller v2.0.0
+ * Controlador de la aplicación web ScoreLint v0.8.2 / ScoreLint Browser Application Controller v0.8.2
+ * Conecta la carga de partituras, evaluación de reglas, renderizado de hoja de prueba y diff semántico.
  * Connects score loading, rule evaluation, proof-sheet rendering, and semantic diff.
  * Dedicated to the Public Domain under CC0 1.0 Universal:
  * https://creativecommons.org/publicdomain/zero/1.0/
@@ -9,14 +10,286 @@
   'use strict';
 
   const THEME_STORAGE_KEY = 'scorelint-theme';
+  const LANG_STORAGE_KEY = 'scorelint-lang';
   const scoreStore = new Map();
   let currentScoreId = null;
   let currentLint = null;
+  let currentLang = 'es';
+
+  const I18N = {
+    es: {
+      pageTitle: 'scorelint — Linter semántico para partituras musicales digitales',
+      navAria: 'Enlaces principales',
+      navInspector: 'Inspector',
+      navDiff: 'Diff semántico',
+      navRules: 'Reglas',
+      navCli: 'CLI en Python',
+      navGithub: 'Código en GitHub',
+      themeAria: 'Tema de color',
+      themeSystem: 'Sistema',
+      themeDark: 'Oscuro',
+      themeLight: 'Claro',
+      siteTagline: 'Linter semántico estático para partituras digitales MusicXML. Verifica duraciones de compás con aritmética racional exacta, emparejamiento de ligaduras de prolongación y expresión, balance de grupos irregulares y compases vacíos sin imponer preferencias compositivas.',
+      scoreInputLegend: 'Entrada de partitura',
+      scoreSelectLabel: 'Extracto integrado o caso de prueba',
+      dropHint: 'Arrastrá un archivo local <code>.musicxml</code>, <code>.xml</code> o <code>.json</code> exportado acá, o elegí un archivo. El análisis se ejecuta localmente en tu navegador.',
+      chooseFile: 'Elegir archivo…',
+      loadedScoreHeading: 'Partitura cargada',
+      metaWorkLabel: 'Obra',
+      metaComposerLabel: 'Compositor / fuente',
+      metaPartsLabel: 'Partes',
+      metaMeasuresLabel: 'Total de compases',
+      metaResultLabel: 'Resultado del análisis',
+      btnExportJson: 'Exportar JSON',
+      btnCopyReport: 'Copiar reporte',
+      tocAria: 'Secciones del documento',
+      tocHeading: 'Contenidos',
+      toc1: '1. Inspección de hoja de prueba',
+      toc2: '2. Hallazgos críticos',
+      toc3: '3. Diff semántico de partituras',
+      toc4: '4. Catálogo de reglas',
+      toc5: '5. CLI en Python y uso local',
+      toc6: '6. Modelo de tiempos racionales',
+      loadingScore: 'Cargando partitura…',
+      canvasAria: 'Visualización de pentagramas con anotaciones del linter',
+      legendAria: 'Leyenda de notación',
+      legendV1: 'Voz 1',
+      legendV2: 'Voz 2',
+      legendErr: 'Error (duración / rango sin emparejar)',
+      legendWarn: 'Advertencia (altura distinta / compás vacío)',
+      findingsHeading: 'Hallazgos críticos',
+      diffHeading: 'Diff semántico de partituras',
+      diffIntro: 'Compara dos partituras a nivel de eventos musicales (partes, compases, indicaciones de compás, voces, alturas escritas, duraciones normalizadas en fracciones de redonda y ligaduras), ignorando el formato de maquetación y cambios crudos de <code>divisions</code> en XML.',
+      diffBaseLabel: 'Partitura base (A)',
+      diffCompareLabel: 'Partitura a comparar (B)',
+      loadBFile: 'Cargar B desde archivo…',
+      rulesHeading: 'Catálogo de reglas',
+      rulesIntro: 'Las reglas distinguen errores estructurales de advertencias editoriales. Las decisiones estilísticas como disonancias, cruces de voces o quintas paralelas no se marcan deliberadamente en el conjunto de reglas por defecto.',
+      colRuleId: 'ID de regla',
+      colCategory: 'Categoría',
+      colDefault: 'Por defecto',
+      colDescription: 'Descripción',
+      colRationale: 'Fundamento',
+      cliHeading: 'CLI en Python y uso local',
+      cliIntro: 'El repositorio incluye un paquete de Python y una CLI (<code>scorelint</code>) para verificar lotes de archivos MusicXML, exportar reportes en JSON o HTML y comparar revisiones de partituras desde la terminal o pipelines de CI.',
+      notesHeading: 'Modelo de tiempos racionales',
+      notesP1: 'MusicXML expresa las duraciones de eventos como enteros relativos a las <code>divisions</code> activas por negra. Convertir duraciones a tiempos en punto flotante acumula deriva por redondeo (por ejemplo, tresillos que suman <code>3.9999999997</code>). <code>scorelint</code> representa cada duración internamente como una fracción exacta irreducible de una redonda:',
+      formulaNote: '(por voz activa, excluyendo notas de acorde y apoyaturas)',
+      notesP2: 'Para grupos irregulares declarados mediante <code>&lt;time-modification&gt;</code>, la duración racional efectiva se escala por la razón exacta entre notas normales y notas reales, preservando el cierre de barra de compás sin tolerancias de punto flotante:',
+      footerP1: '<strong>scorelint</strong> v0.8.2 &mdash; El código original, la documentación, los archivos de prueba y los recursos web estáticos se dedican al Dominio Público bajo <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0 1.0 Universal</a> (<a href="LICENSE">LICENSE</a>).',
+      footerP2: 'Las dependencias externas de Python instaladas mediante gestores de paquetes (<code>lxml</code>, <code>colorama</code>) conservan sus respectivas licencias originales. Repositorio fuente: <a href="https://github.com/lorenhey/scorelint" target="_blank" rel="noopener">github.com/lorenhey/scorelint</a>.',
+      untitledScore: 'Partitura sin título',
+      unknown: 'Desconocido',
+      cleanSummary: '0 problemas (limpia)',
+      errorSing: 'error',
+      errorPlur: 'errores',
+      warnSing: 'advertencia',
+      warnPlur: 'advertencias',
+      partSing: 'parte',
+      partPlur: 'partes',
+      measureSing: 'compás',
+      measurePlur: 'compases',
+      resultClean: (p, pw, m, mw) => `Resultado: 0 problemas en ${p} ${pw}, ${m} ${mw}.`,
+      resultProblems: (sum, p, pw, m, mw) => `Resultado: ${sum} en ${p} ${pw}, ${m} ${mw}.`,
+      noFindings: 'No se detectaron inconsistencias estructurales ni de notación bajo el conjunto de reglas activo.',
+      findingsCols: ['Severidad', 'Ubicación', 'Regla', 'Diagnóstico'],
+      diffZeroSummary: '0 diferencias semánticas entre las partituras seleccionadas.',
+      diffCountSummary: n => `${n} ${n === 1 ? 'diferencia semántica detectada' : 'diferencias semánticas detectadas'} (duraciones normalizadas según divisions).`,
+      diffIdentical: 'Las dos partituras son musicalmente idénticas en partes, compases, indicaciones de compás, voces, alturas, duraciones racionales y ligaduras.',
+      diffCols: ['Cambio', 'Ubicación', 'Delta musical'],
+      filePrefix: 'Archivo',
+      loadedLocalXml: name => `Cargado localmente desde ${name} (parser MusicXML en el navegador).`,
+      loadedLocalJson: name => `Cargado localmente desde ${name}.`,
+      errInvalidJson: 'El archivo JSON no contiene un objeto de partitura ScoreLint válido con un arreglo parts.',
+      errUnsupportedExt: 'Extensión de archivo no soportada. Elegí un archivo .musicxml, .xml o .json.',
+      loadedDiffNotice: (name, n) => `Se cargó "${name}" para comparar (${n} parte(s)).`,
+      parsedMainNotice: (name, n) => `Se analizó "${name}" (${n} parte(s)).`,
+      errReadFile: 'No se pudo leer el archivo seleccionado.',
+      exportedNotice: name => `Exportado ${name}.`,
+      reportHeader: title => `Reporte scorelint — ${title}`,
+      reportPartsMeasures: (p, m) => `Partes: ${p} | Compases: ${m}`,
+      reportResult: (e, w) => `Resultado: ${e} error(es), ${w} advertencia(s)`,
+      reportNoProblems: 'No se encontraron problemas.',
+      copiedNotice: 'Reporte en texto plano copiado al portapapeles.',
+      clipboardUnavailable: 'Portapapeles no disponible; usá Exportar JSON en su lugar.',
+      clipboardNoApi: 'La API de portapapeles no está disponible en este contexto del navegador.'
+    },
+    en: {
+      pageTitle: 'scorelint — Semantic Linter for Digital Music Scores',
+      navAria: 'Primary links',
+      navInspector: 'Inspector',
+      navDiff: 'Semantic Diff',
+      navRules: 'Rules',
+      navCli: 'Python CLI',
+      navGithub: 'Source on GitHub',
+      themeAria: 'Color theme',
+      themeSystem: 'System',
+      themeDark: 'Dark',
+      themeLight: 'Light',
+      siteTagline: 'Static semantic linter for MusicXML digital music scores. Verifies measure duration budgets with exact rational arithmetic, tie/slur pairing, tuplet balance, and empty measures without imposing compositional preferences.',
+      scoreInputLegend: 'Score input',
+      scoreSelectLabel: 'Built-in excerpt or test fixture',
+      dropHint: 'Drop a local <code>.musicxml</code>, <code>.xml</code>, or exported <code>.json</code> score here, or choose a file. Parsing runs locally in your browser.',
+      chooseFile: 'Choose file…',
+      loadedScoreHeading: 'Loaded score',
+      metaWorkLabel: 'Work',
+      metaComposerLabel: 'Composer / source',
+      metaPartsLabel: 'Parts',
+      metaMeasuresLabel: 'Total measures',
+      metaResultLabel: 'Lint result',
+      btnExportJson: 'Export JSON',
+      btnCopyReport: 'Copy report',
+      tocAria: 'Document sections',
+      tocHeading: 'Contents',
+      toc1: '1. Proof-sheet inspection',
+      toc2: '2. Critical findings',
+      toc3: '3. Semantic score diff',
+      toc4: '4. Rule catalog',
+      toc5: '5. Python CLI & local usage',
+      toc6: '6. Rational timing model',
+      loadingScore: 'Loading score…',
+      canvasAria: 'Proof-sheet staff visualization with linter annotations',
+      legendAria: 'Notation legend',
+      legendV1: 'Voice 1',
+      legendV2: 'Voice 2',
+      legendErr: 'Error (duration / unmatched span)',
+      legendWarn: 'Warning (pitch mismatch / empty measure)',
+      findingsHeading: 'Critical findings',
+      diffHeading: 'Semantic score diff',
+      diffIntro: 'Compares two scores at the musical event level (parts, measures, time signatures, voices, written pitches, normalized whole-note durations, and ties/slurs), ignoring layout formatting and raw XML <code>divisions</code> changes.',
+      diffBaseLabel: 'Base score (A)',
+      diffCompareLabel: 'Comparison score (B)',
+      loadBFile: 'Load B from file…',
+      rulesHeading: 'Rule catalog',
+      rulesIntro: 'Rules distinguish structural errors from editorial warnings. Stylistic choices such as dissonances, voice crossings, or parallel fifths are intentionally not flagged under the default ruleset.',
+      colRuleId: 'Rule ID',
+      colCategory: 'Category',
+      colDefault: 'Default',
+      colDescription: 'Description',
+      colRationale: 'Rationale',
+      cliHeading: 'Python CLI & local usage',
+      cliIntro: 'The repository includes a Python package and CLI (<code>scorelint</code>) for batch checking MusicXML files, exporting JSON or HTML reports, and diffing score revisions from the terminal or CI pipelines.',
+      notesHeading: 'Rational timing model',
+      notesP1: 'MusicXML expresses event durations as integers relative to the active <code>divisions</code> per quarter note. Converting durations to floating-point beats accumulates rounding drift (for instance, triplets summing to <code>3.9999999997</code>). <code>scorelint</code> represents every duration internally as an exact reduced fraction of a whole note:',
+      formulaNote: '(per active voice, excluding chord tones and grace notes)',
+      notesP2: 'For tuplets declared via <code>&lt;time-modification&gt;</code>, the effective rational duration scales by the exact ratio of normal notes to actual notes, preserving barline closure without floating-point tolerances:',
+      footerP1: '<strong>scorelint</strong> v0.8.2 &mdash; Original code, documentation, test fixtures, and static web assets are dedicated to the Public Domain under <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0 1.0 Universal</a> (<a href="LICENSE">LICENSE</a>).',
+      footerP2: 'External Python dependencies installed via package managers (<code>lxml</code>, <code>colorama</code>) retain their respective original licenses. Source repository: <a href="https://github.com/lorenhey/scorelint" target="_blank" rel="noopener">github.com/lorenhey/scorelint</a>.',
+      untitledScore: 'Untitled Score',
+      unknown: 'Unknown',
+      cleanSummary: '0 problems (clean)',
+      errorSing: 'error',
+      errorPlur: 'errors',
+      warnSing: 'warning',
+      warnPlur: 'warnings',
+      partSing: 'part',
+      partPlur: 'parts',
+      measureSing: 'measure',
+      measurePlur: 'measures',
+      resultClean: (p, pw, m, mw) => `Result: 0 problems across ${p} ${pw}, ${m} ${mw}.`,
+      resultProblems: (sum, p, pw, m, mw) => `Result: ${sum} across ${p} ${pw}, ${m} ${mw}.`,
+      noFindings: 'No structural or notational inconsistencies detected under the active rule set.',
+      findingsCols: ['Severity', 'Location', 'Rule', 'Diagnostic'],
+      diffZeroSummary: '0 semantic differences between the selected scores.',
+      diffCountSummary: n => `${n} semantic ${n === 1 ? 'difference' : 'differences'} detected (durations normalized by divisions).`,
+      diffIdentical: 'The two scores are musically identical in parts, measures, time signatures, voices, pitches, rational durations, and ties/slurs.',
+      diffCols: ['Change', 'Location', 'Musical delta'],
+      filePrefix: 'File',
+      loadedLocalXml: name => `Loaded locally from ${name} (client-side MusicXML parser).`,
+      loadedLocalJson: name => `Loaded locally from ${name}.`,
+      errInvalidJson: 'JSON file does not contain a valid ScoreLint score object with a parts array.',
+      errUnsupportedExt: 'Unsupported file extension. Choose a .musicxml, .xml, or .json file.',
+      loadedDiffNotice: (name, n) => `Loaded "${name}" for comparison (${n} part(s)).`,
+      parsedMainNotice: (name, n) => `Parsed "${name}" (${n} part(s)).`,
+      errReadFile: 'Could not read the selected file.',
+      exportedNotice: name => `Exported ${name}.`,
+      reportHeader: title => `scorelint report — ${title}`,
+      reportPartsMeasures: (p, m) => `Parts: ${p} | Measures: ${m}`,
+      reportResult: (e, w) => `Result: ${e} error(s), ${w} warning(s)`,
+      reportNoProblems: 'No problems found.',
+      copiedNotice: 'Plain-text report copied to clipboard.',
+      clipboardUnavailable: 'Clipboard unavailable; use Export JSON instead.',
+      clipboardNoApi: 'Clipboard API unavailable in this browser context.'
+    }
+  };
+
+  function t(key) {
+    const dict = I18N[currentLang] || I18N.es;
+    return dict[key] !== undefined ? dict[key] : I18N.es[key];
+  }
+
+  function localizedField(obj, enKey, esKey, fallback) {
+    if (!obj) return fallback || '';
+    if (currentLang === 'es' && obj[esKey]) return obj[esKey];
+    if (obj[enKey]) return obj[enKey];
+    if (obj[esKey]) return obj[esKey];
+    return fallback || '';
+  }
 
   document.addEventListener('DOMContentLoaded', () => {
     initThemeSwitcher();
+    initLangSwitcher();
     initApp();
   });
+
+  function getSavedLangChoice() {
+    try {
+      const val = localStorage.getItem(LANG_STORAGE_KEY);
+      if (val === 'en' || val === 'es') return val;
+    } catch (e) {}
+    return 'es';
+  }
+
+  function applyLangChoice(lang, persist, rerender) {
+    currentLang = lang === 'en' ? 'en' : 'es';
+    document.documentElement.setAttribute('lang', currentLang);
+    document.title = t('pageTitle');
+
+    if (persist) {
+      try { localStorage.setItem(LANG_STORAGE_KEY, currentLang); } catch (e) {}
+    }
+
+    document.querySelectorAll('.lang-btn[data-lang-choice]').forEach(btn => {
+      btn.setAttribute('aria-pressed', btn.dataset.langChoice === currentLang ? 'true' : 'false');
+    });
+
+    document.querySelectorAll('[data-i18n]').forEach(el => {
+      const key = el.getAttribute('data-i18n');
+      const val = t(key);
+      if (typeof val === 'string') el.textContent = val;
+    });
+
+    document.querySelectorAll('[data-i18n-html]').forEach(el => {
+      const key = el.getAttribute('data-i18n-html');
+      const val = t(key);
+      if (typeof val === 'string') el.innerHTML = val;
+    });
+
+    document.querySelectorAll('[data-i18n-aria]').forEach(el => {
+      const key = el.getAttribute('data-i18n-aria');
+      const val = t(key);
+      if (typeof val === 'string') el.setAttribute('aria-label', val);
+    });
+
+    if (rerender && scoreStore.size > 0) {
+      populateScoreSelectors();
+      populateRulesTable();
+      if (currentScoreId) {
+        selectMainScore(currentScoreId);
+      }
+      renderDiffTable();
+    }
+  }
+
+  function initLangSwitcher() {
+    applyLangChoice(getSavedLangChoice(), false, false);
+
+    document.querySelectorAll('.lang-btn[data-lang-choice]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        applyLangChoice(btn.dataset.langChoice, true, true);
+      });
+    });
+  }
 
   function getSavedThemeChoice() {
     try {
@@ -138,7 +411,7 @@
       scoreStore.forEach(score => {
         const opt = document.createElement('option');
         opt.value = score.id;
-        opt.textContent = score.name || score.workTitle || score.id;
+        opt.textContent = localizedField(score, 'name', 'nameEs', localizedField(score, 'workTitle', 'workTitleEs', score.id));
         sel.appendChild(opt);
       });
       if (prevValue && scoreStore.has(prevValue)) {
@@ -157,7 +430,7 @@
     }
 
     const score = scoreStore.get(id);
-    currentLint = window.SLEngine.lintScore(score);
+    currentLint = window.SLEngine.lintScore(score, currentLang);
 
     updateMetadata(score, currentLint);
     renderFindingsTable(currentLint.findings);
@@ -167,11 +440,15 @@
   function updateMetadata(score, lint) {
     const s = lint.summary;
 
-    setText('scoreTitle', score.workTitle || score.name || 'Untitled Score');
-    setText('scoreDesc', score.description || '');
+    const title = localizedField(score, 'workTitle', 'workTitleEs', localizedField(score, 'name', 'nameEs', t('untitledScore')));
+    const desc = localizedField(score, 'description', 'descriptionEs', '');
+    const composer = localizedField(score, 'composer', 'composerEs', t('unknown'));
 
-    setText('metaWork', score.workTitle || score.name || 'Unknown');
-    setText('metaComposer', score.composer || 'Unknown');
+    setText('scoreTitle', title);
+    setText('scoreDesc', desc);
+
+    setText('metaWork', title);
+    setText('metaComposer', composer);
     setText(
       'metaParts',
       `${s.totalParts} (${(score.parts || []).map(p => p.name || p.id).join(', ')})`
@@ -184,12 +461,12 @@
     let summaryText;
     let statusClass;
     if (s.totalProblems === 0) {
-      summaryText = '0 problems (clean)';
+      summaryText = t('cleanSummary');
       statusClass = 'status-clean';
     } else {
       const parts = [];
-      if (s.errorsCount > 0) parts.push(`${s.errorsCount} ${s.errorsCount === 1 ? 'error' : 'errors'}`);
-      if (s.warningsCount > 0) parts.push(`${s.warningsCount} ${s.warningsCount === 1 ? 'warning' : 'warnings'}`);
+      if (s.errorsCount > 0) parts.push(`${s.errorsCount} ${s.errorsCount === 1 ? t('errorSing') : t('errorPlur')}`);
+      if (s.warningsCount > 0) parts.push(`${s.warningsCount} ${s.warningsCount === 1 ? t('warnSing') : t('warnPlur')}`);
       summaryText = parts.join(', ');
       statusClass = s.errorsCount > 0 ? 'status-error' : 'status-warning';
     }
@@ -200,12 +477,12 @@
     }
 
     if (bannerEl) {
-      const partWord = s.totalParts === 1 ? 'part' : 'parts';
-      const measureWord = s.totalMeasures === 1 ? 'measure' : 'measures';
+      const partWord = s.totalParts === 1 ? t('partSing') : t('partPlur');
+      const measureWord = s.totalMeasures === 1 ? t('measureSing') : t('measurePlur');
       bannerEl.textContent =
         s.totalProblems === 0
-          ? `Result: 0 problems across ${s.totalParts} ${partWord}, ${s.totalMeasures} ${measureWord}.`
-          : `Result: ${summaryText} across ${s.totalParts} ${partWord}, ${s.totalMeasures} ${measureWord}.`;
+          ? t('resultClean')(s.totalParts, partWord, s.totalMeasures, measureWord)
+          : t('resultProblems')(summaryText, s.totalParts, partWord, s.totalMeasures, measureWord);
       bannerEl.className = `lint-status-line ${statusClass}`;
     }
   }
@@ -214,7 +491,7 @@
     const canvas = document.getElementById('canvasStaves');
     const score = scoreStore.get(currentScoreId);
     if (canvas && score && window.SLPlotter) {
-      window.SLPlotter.drawScoreProofSheet(canvas, score, currentLint);
+      window.SLPlotter.drawScoreProofSheet(canvas, score, currentLint, currentLang);
     }
   }
 
@@ -226,7 +503,7 @@
     if (!findings || findings.length === 0) {
       const p = document.createElement('p');
       p.className = 'empty-note status-clean';
-      p.textContent = 'No structural or notational inconsistencies detected under the active rule set.';
+      p.textContent = t('noFindings');
       container.appendChild(p);
       return;
     }
@@ -239,7 +516,7 @@
 
     const thead = document.createElement('thead');
     const headRow = document.createElement('tr');
-    ['Severity', 'Location', 'Rule', 'Diagnostic'].forEach(label => {
+    t('findingsCols').forEach(label => {
       const th = document.createElement('th');
       th.textContent = label;
       headRow.appendChild(th);
@@ -292,20 +569,20 @@
     const cmpScore = scoreStore.get(cmpSel.value);
     if (!baseScore || !cmpScore) return;
 
-    const diffs = window.SLEngine.diffScores(baseScore, cmpScore);
+    const diffs = window.SLEngine.diffScores(baseScore, cmpScore, currentLang);
     container.innerHTML = '';
 
     if (summaryEl) {
       summaryEl.textContent =
         diffs.length === 0
-          ? '0 semantic differences between the selected scores.'
-          : `${diffs.length} semantic ${diffs.length === 1 ? 'difference' : 'differences'} detected (durations normalized by divisions).`;
+          ? t('diffZeroSummary')
+          : t('diffCountSummary')(diffs.length);
     }
 
     if (diffs.length === 0) {
       const p = document.createElement('p');
       p.className = 'empty-note';
-      p.textContent = 'The two scores are musically identical in parts, measures, time signatures, voices, pitches, rational durations, and ties/slurs.';
+      p.textContent = t('diffIdentical');
       container.appendChild(p);
       return;
     }
@@ -318,7 +595,7 @@
 
     const thead = document.createElement('thead');
     const headRow = document.createElement('tr');
-    ['Change', 'Location', 'Musical delta'].forEach(label => {
+    t('diffCols').forEach(label => {
       const th = document.createElement('th');
       th.textContent = label;
       headRow.appendChild(th);
@@ -382,11 +659,11 @@
       tdSev.appendChild(sevSpan);
 
       const tdDesc = document.createElement('td');
-      tdDesc.textContent = r.description;
+      tdDesc.textContent = localizedField(r, 'description', 'descriptionEs', '');
 
       const tdRat = document.createElement('td');
       tdRat.className = 'col-rationale';
-      tdRat.textContent = r.rationale;
+      tdRat.textContent = localizedField(r, 'rationale', 'rationaleEs', '');
 
       tr.appendChild(tdId);
       tr.appendChild(tdCat);
@@ -453,21 +730,25 @@
           parsedScore = window.SLEngine.parseMusicXml(text);
           parsedScore.id = `uploaded-${Date.now()}`;
           parsedScore.name = `File: ${file.name}`;
-          parsedScore.description = `Loaded locally from ${file.name} (client-side MusicXML parser).`;
+          parsedScore.nameEs = `Archivo: ${file.name}`;
+          parsedScore.description = I18N.en.loadedLocalXml(file.name);
+          parsedScore.descriptionEs = I18N.es.loadedLocalXml(file.name);
         } else if (lower.endsWith('.json')) {
           const obj = JSON.parse(text);
           const candidate = obj.score || obj;
           if (!candidate || !Array.isArray(candidate.parts)) {
-            throw new Error('JSON file does not contain a valid ScoreLint score object with a parts array.');
+            throw new Error(t('errInvalidJson'));
           }
           parsedScore = candidate;
           parsedScore.id = `uploaded-${Date.now()}`;
           parsedScore.name = `File: ${file.name}`;
+          parsedScore.nameEs = `Archivo: ${file.name}`;
           if (!parsedScore.description) {
-            parsedScore.description = `Loaded locally from ${file.name}.`;
+            parsedScore.description = I18N.en.loadedLocalJson(file.name);
+            parsedScore.descriptionEs = I18N.es.loadedLocalJson(file.name);
           }
         } else {
-          throw new Error('Unsupported file extension. Choose a .musicxml, .xml, or .json file.');
+          throw new Error(t('errUnsupportedExt'));
         }
 
         scoreStore.set(parsedScore.id, parsedScore);
@@ -477,12 +758,12 @@
           const cmpSel = document.getElementById('diffCompareSelect');
           if (cmpSel) cmpSel.value = parsedScore.id;
           renderDiffTable();
-          setNotice('diffNotice', `Loaded "${file.name}" for comparison (${parsedScore.parts.length} part(s)).`, false);
+          setNotice('diffNotice', t('loadedDiffNotice')(file.name, parsedScore.parts.length), false);
         } else {
           selectMainScore(parsedScore.id);
           setNotice(
             'loadNotice',
-            `Parsed "${file.name}" (${parsedScore.parts.length} part(s)).`,
+            t('parsedMainNotice')(file.name, parsedScore.parts.length),
             false
           );
         }
@@ -493,7 +774,7 @@
     };
     reader.onerror = () => {
       const noticeId = target === 'diffCompare' ? 'diffNotice' : 'loadNotice';
-      setNotice(noticeId, 'Could not read the selected file.', true);
+      setNotice(noticeId, t('errReadFile'), true);
     };
     reader.readAsText(file);
   }
@@ -520,22 +801,23 @@
     link.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
 
-    setNotice('actionNotice', `Exported ${link.download}.`, false);
+    setNotice('actionNotice', t('exportedNotice')(link.download), false);
   }
 
   function copyPlainTextReport() {
     const score = scoreStore.get(currentScoreId);
     if (!score || !currentLint) return;
 
+    const title = localizedField(score, 'workTitle', 'workTitleEs', localizedField(score, 'name', 'nameEs', t('untitledScore')));
     const lines = [
-      `scorelint report — ${score.workTitle || score.name}`,
-      `Parts: ${currentLint.summary.totalParts} | Measures: ${currentLint.summary.totalMeasures}`,
-      `Result: ${currentLint.summary.errorsCount} error(s), ${currentLint.summary.warningsCount} warning(s)`,
+      t('reportHeader')(title),
+      t('reportPartsMeasures')(currentLint.summary.totalParts, currentLint.summary.totalMeasures),
+      t('reportResult')(currentLint.summary.errorsCount, currentLint.summary.warningsCount),
       ''
     ];
 
     if (currentLint.findings.length === 0) {
-      lines.push('No problems found.');
+      lines.push(t('reportNoProblems'));
     } else {
       currentLint.findings.forEach(f => {
         lines.push(`${f.severity.toLowerCase()}  ${f.location}  [${f.ruleId}]`);
@@ -543,14 +825,15 @@
       });
     }
 
-    const reportText = lines.join('\n');
+    const reportText = lines.join('
+');
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(reportText).then(
-        () => setNotice('actionNotice', 'Plain-text report copied to clipboard.', false),
-        () => setNotice('actionNotice', 'Clipboard unavailable; use Export JSON instead.', true)
+        () => setNotice('actionNotice', t('copiedNotice'), false),
+        () => setNotice('actionNotice', t('clipboardUnavailable'), true)
       );
     } else {
-      setNotice('actionNotice', 'Clipboard API unavailable in this browser context.', true);
+      setNotice('actionNotice', t('clipboardNoApi'), true);
     }
   }
 

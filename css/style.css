@@ -202,15 +202,17 @@ code {
   font-size: 0.92rem;
 }
 
-/* Theme switcher: System / Dark / Light */
-.theme-switcher {
+/* Theme & language switchers: ES / EN and System / Dark / Light */
+.theme-switcher,
+.lang-switcher {
   display: inline-flex;
   align-items: stretch;
   border: 1px solid var(--rule-strong);
   background: var(--control-bg);
 }
 
-.theme-btn {
+.theme-btn,
+.lang-btn {
   appearance: none;
   border: none;
   border-right: 1px solid var(--rule-mid);
@@ -223,21 +225,25 @@ code {
   cursor: pointer;
 }
 
-.theme-btn:last-child {
+.theme-btn:last-child,
+.lang-btn:last-child {
   border-right: none;
 }
 
-.theme-btn:hover {
+.theme-btn:hover,
+.lang-btn:hover {
   background: var(--control-hover);
 }
 
-.theme-btn[aria-pressed="true"] {
+.theme-btn[aria-pressed="true"],
+.lang-btn[aria-pressed="true"] {
   background: var(--control-active-bg);
   color: var(--control-active-ink);
   font-weight: 700;
 }
 
-.theme-btn:focus-visible {
+.theme-btn:focus-visible,
+.lang-btn:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
 }

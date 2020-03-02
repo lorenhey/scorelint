@@ -8,8 +8,8 @@ class EmptyMeasureRule(Rule):
         return RuleDefinition(
             id="structure.empty-measure",
             category="STRUCTURE",
-            description="Checks if a measure is completely empty (no voices, no rests, no notes).",
-            rationale="An empty measure is often an encoding error where rest elements were omitted instead of explicit measure rests.",
+            description="Verifica si un compás está completamente vacío (sin voces, sin silencios y sin notas). / Checks if a measure is completely empty (no voices, no rests, no notes).",
+            rationale="Un compás vacío suele ser un error de codificación donde se omitieron elementos de silencio en lugar de incluir silencios de compás explícitos. / An empty measure is often an encoding error where rest elements were omitted instead of explicit measure rests.",
             default_severity=Severity.WARNING
         )
         

@@ -60,7 +60,7 @@ class TestScorelintRules(unittest.TestCase):
         self.assertIn("slurs.unmatched", rule_ids)
         self.assertEqual(len(context.findings), 3)
 
-    def test_html_report_editorial_table_and_escaping(self):
+    def test_html_report_table_and_escaping(self):
         root_dir = Path(__file__).parent.parent
         score = self.parser.parse(root_dir / "demo.musicxml")
         score.metadata.title = "Study <1> & Finale"
@@ -97,7 +97,7 @@ class TestScorelintRules(unittest.TestCase):
             generate_html_report(context, str(out_path))
             html_text = out_path.read_text(encoding="utf-8")
 
-        self.assertIn("No structural or notational inconsistencies detected", html_text)
+        self.assertIn("No problems found.", html_text)
         self.assertNotIn("<table>", html_text)
 
 if __name__ == '__main__':

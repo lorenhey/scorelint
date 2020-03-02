@@ -10,8 +10,8 @@ class UnmatchedSlurRule(Rule):
         return RuleDefinition(
             id="slurs.unmatched",
             category="SLURS",
-            description="Checks for slurs that start but never stop, or stop without starting.",
-            rationale="A slur must have a defined start and stop. Unmatched slurs can cause rendering errors and musical ambiguity.",
+            description="Detecta ligaduras de expresión que inician sin cerrarse o cierran sin haber iniciado. / Checks for slurs that start but never stop, or stop without starting.",
+            rationale="Una ligadura de expresión debe tener un inicio y un cierre definidos. Las ligaduras sin emparejar pueden causar errores de renderizado y ambigüedad musical. / A slur must have a defined start and stop. Unmatched slurs can cause rendering errors and musical ambiguity.",
             default_severity=Severity.ERROR
         )
         

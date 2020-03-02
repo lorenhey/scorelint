@@ -11,8 +11,8 @@ class TiePitchMismatchRule(Rule):
         return RuleDefinition(
             id="ties.pitch-mismatch",
             category="TIES",
-            description="Checks if tied notes have matching written pitches.",
-            rationale="A tie connects two notes of the same pitch to create a single longer note. If a tie connects different pitches, it is likely intended to be a slur, or one of the notes was altered without updating the other.",
+            description="Verifica si las notas unidas por ligadura de prolongación tienen la misma altura escrita. / Checks if tied notes have matching written pitches.",
+            rationale="Una ligadura de prolongación conecta dos notas de la misma altura para formar una sola duración más larga. Si conecta alturas distintas, probablemente se quiso escribir una ligadura de expresión o se alteró una nota sin actualizar la otra. / A tie connects two notes of the same pitch to create a single longer note. If a tie connects different pitches, it is likely intended to be a slur, or one of the notes was altered without updating the other.",
             default_severity=Severity.WARNING
         )
         

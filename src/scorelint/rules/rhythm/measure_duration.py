@@ -9,8 +9,8 @@ class MeasureDurationRule(Rule):
         return RuleDefinition(
             id="rhythm.measure-duration",
             category="RHYTHM",
-            description="Checks if the sum of durations in a voice matches the active time signature.",
-            rationale="A structurally valid measure must contain exactly the duration declared by its time signature, distributed across each active voice. Discrepancies indicate an incomplete measure, a synchronization error, or a missing pickup marker.",
+            description="Verifica si la suma de duraciones en una voz coincide con el compás activo. / Checks if the sum of durations in a voice matches the active time signature.",
+            rationale="Un compás estructuralmente válido debe contener exactamente la duración declarada por su indicación de compás, distribuida en cada voz activa. Las discrepancias indican un compás incompleto, un error de sincronización o una marca de anacrusa faltante. / A structurally valid measure must contain exactly the duration declared by its time signature, distributed across each active voice. Discrepancies indicate an incomplete measure, a synchronization error, or a missing pickup marker.",
             default_severity=Severity.ERROR
         )
         

@@ -10,8 +10,8 @@ class UnmatchedTupletRule(Rule):
         return RuleDefinition(
             id="tuplets.unmatched",
             category="TUPLETS",
-            description="Checks for tuplets that start but never stop, or stop without starting.",
-            rationale="Tuplet brackets must have balanced start and stop markers.",
+            description="Detecta grupos irregulares que inician sin cerrarse o cierran sin haber iniciado. / Checks for tuplets that start but never stop, or stop without starting.",
+            rationale="Los corchetes de grupos irregulares deben tener marcadores de inicio y cierre balanceados. / Tuplet brackets must have balanced start and stop markers.",
             default_severity=Severity.ERROR
         )
         

@@ -1,5 +1,5 @@
 /**
- * ScoreLint Semantic Linter Engine v2.0.0
+ * ScoreLint Semantic Linter Engine v0.8.2
  * MusicXML semantic model, exact rational timing, rule evaluation, and semantic diff.
  * Dedicated to the Public Domain under CC0 1.0 Universal:
  * https://creativecommons.org/publicdomain/zero/1.0/
@@ -78,42 +78,54 @@
       category: 'RHYTHM',
       defaultSeverity: 'ERROR',
       description: 'Checks whether the rational sum of durations in each voice matches the active time signature.',
-      rationale: 'A regular measure must contain exactly the whole-note fraction declared by its time signature per active voice. Discrepancies indicate an incomplete measure, overflow, or missing pickup marker.'
+      descriptionEs: 'Verifica si la suma racional de duraciones en cada voz coincide con la indicación de compás activa.',
+      rationale: 'A regular measure must contain exactly the whole-note fraction declared by its time signature per active voice. Discrepancies indicate an incomplete measure, overflow, or missing pickup marker.',
+      rationaleEs: 'Un compás regular debe contener exactamente la fracción de redonda declarada por su indicación de compás en cada voz activa. Las discrepancias indican un compás incompleto, desborde o marca de anacrusa faltante.'
     },
     {
       id: 'ties.pitch-mismatch',
       category: 'TIES',
       defaultSeverity: 'WARNING',
       description: 'Checks whether tied notes share the same written pitch.',
-      rationale: 'A tie sustains a single written pitch across rhythmic boundaries. Connecting two distinct written pitches with a tie usually indicates a misplaced slur or an accidental transcription error.'
+      descriptionEs: 'Verifica si las notas unidas por ligadura de prolongación comparten la misma altura escrita.',
+      rationale: 'A tie sustains a single written pitch across rhythmic boundaries. Connecting two distinct written pitches with a tie usually indicates a misplaced slur or an accidental transcription error.',
+      rationaleEs: 'Una ligadura de prolongación sostiene una única altura escrita a través de límites rítmicos. Conectar dos alturas escritas distintas suele indicar una ligadura de expresión mal aplicada o un error de alteración.'
     },
     {
       id: 'ties.unmatched',
       category: 'TIES',
       defaultSeverity: 'ERROR',
       description: 'Flags tie starts without a closing stop, and tie stops without an opening start.',
-      rationale: 'An unterminated or orphaned tie leaves sustained duration structurally undefined across measure or voice boundaries.'
+      descriptionEs: 'Marca inicios de ligadura de prolongación sin cierre, y cierres sin inicio correspondiente.',
+      rationale: 'An unterminated or orphaned tie leaves sustained duration structurally undefined across measure or voice boundaries.',
+      rationaleEs: 'Una ligadura sin cerrar o huérfana deja la duración sostenida estructuralmente indefinida entre compases o voces.'
     },
     {
       id: 'slurs.unmatched',
       category: 'SLURS',
       defaultSeverity: 'ERROR',
       description: 'Flags slur starts that never close and slur stops without a matching start.',
-      rationale: 'Unmatched slur endpoints produce malformed phrasing spans in MusicXML exporters and notation renderers.'
+      descriptionEs: 'Marca inicios de ligadura de expresión que nunca cierran y cierres sin inicio correspondiente.',
+      rationale: 'Unmatched slur endpoints produce malformed phrasing spans in MusicXML exporters and notation renderers.',
+      rationaleEs: 'Los extremos de ligadura sin emparejar producen arcos de fraseo mal formados en exportadores MusicXML y renderizadores de notación.'
     },
     {
       id: 'tuplets.unmatched',
       category: 'TUPLETS',
       defaultSeverity: 'ERROR',
       description: 'Flags unclosed tuplets, orphaned tuplet stops, and tuplets closing with fewer members than declared.',
-      rationale: 'Unbalanced tuplets break time-modification ratios and lead to rhythmic drift across subsequent beats.'
+      descriptionEs: 'Marca grupos irregulares sin cerrar, cierres huérfanos y grupos que cierran con menos miembros que los declarados.',
+      rationale: 'Unbalanced tuplets break time-modification ratios and lead to rhythmic drift across subsequent beats.',
+      rationaleEs: 'Los grupos irregulares desbalanceados rompen las razones de time-modification y generan deriva rítmica en los tiempos siguientes.'
     },
     {
       id: 'structure.empty-measure',
       category: 'STRUCTURE',
       defaultSeverity: 'WARNING',
       description: 'Detects measures that contain zero notes and zero rests across all voices.',
-      rationale: 'Empty measures with no explicit whole-measure rest are typically leftover encoding artifacts from deletion or broken XML export.'
+      descriptionEs: 'Detecta compases que contienen cero notas y cero silencios en todas las voces.',
+      rationale: 'Empty measures with no explicit whole-measure rest are typically leftover encoding artifacts from deletion or broken XML export.',
+      rationaleEs: 'Los compases vacíos sin silencio explícito de compás suelen ser restos de codificación por borrados o exportaciones XML defectuosas.'
     }
   ];
 
@@ -127,7 +139,8 @@
   /**
    * Evaluate all built-in rules against a score in the internal representation.
    */
-  function lintScore(score) {
+  function lintScore(score, lang = 'es') {
+    const isEs = lang === 'es';
     const findings = [];
     if (!score || !Array.isArray(score.parts)) {
       return {
@@ -174,7 +187,9 @@
             partName: partLabel,
             measureNum: measure.number,
             voiceId: null,
-            message: `Measure ${measure.number} contains 0 notes and 0 rests (missing explicit measure rest).`,
+            message: isEs
+              ? `El compás ${measure.number} contiene 0 notas y 0 silencios (falta silencio de compás explícito).`
+              : `Measure ${measure.number} contains 0 notes and 0 rests (missing explicit measure rest).`,
             location: `${partLabel}, M${measure.number}`
           });
           return;
@@ -197,7 +212,9 @@
               partName: partLabel,
               measureNum: measure.number,
               voiceId: parseInt(voiceId, 10),
-              message: `Voice ${voiceId} contains ${voiceDur.toString()} of notated duration in a ${activeTs.beats}/${activeTs.beatType} measure (expected ${expectedDuration.toString()}).`,
+              message: isEs
+                ? `La voz ${voiceId} contiene ${voiceDur.toString()} de duración escrita en un compás de ${activeTs.beats}/${activeTs.beatType} (esperado: ${expectedDuration.toString()}).`
+                : `Voice ${voiceId} contains ${voiceDur.toString()} of notated duration in a ${activeTs.beats}/${activeTs.beatType} measure (expected ${expectedDuration.toString()}).`,
               location: `${partLabel}, M${measure.number}, V${voiceId}`
             });
           }
@@ -232,7 +249,9 @@
                     partName: partLabel,
                     measureNum: measure.number,
                     voiceId: parseInt(voiceId, 10),
-                    message: `Tie starts on written ${startNote.pitch} (M${startNote.measureNum}) and stops on written ${ev.pitch} (M${measure.number}).`,
+                    message: isEs
+                      ? `La ligadura inicia en ${startNote.pitch} escrito (C${startNote.measureNum}) y cierra en ${ev.pitch} escrito (C${measure.number}).`
+                      : `Tie starts on written ${startNote.pitch} (M${startNote.measureNum}) and stops on written ${ev.pitch} (M${measure.number}).`,
                     location: `${partLabel}, M${measure.number}, V${voiceId}`
                   });
                 }
@@ -244,7 +263,9 @@
                   partName: partLabel,
                   measureNum: measure.number,
                   voiceId: parseInt(voiceId, 10),
-                  message: `Tie stop on written ${ev.pitch} has no preceding tie start in voice ${voiceId}.`,
+                  message: isEs
+                    ? `El cierre de ligadura en ${ev.pitch} escrito no tiene inicio previo en la voz ${voiceId}.`
+                    : `Tie stop on written ${ev.pitch} has no preceding tie start in voice ${voiceId}.`,
                   location: `${partLabel}, M${measure.number}, V${voiceId}`
                 });
               }
@@ -269,7 +290,9 @@
             partName: partLabel,
             measureNum: startNote.measureNum,
             voiceId: parseInt(voiceId, 10),
-            message: `Tie started on written ${startNote.pitch} is never closed before the end of the part.`,
+            message: isEs
+              ? `La ligadura iniciada en ${startNote.pitch} escrito nunca cierra antes del fin de la parte.`
+              : `Tie started on written ${startNote.pitch} is never closed before the end of the part.`,
             location: `${partLabel}, M${startNote.measureNum}, V${voiceId}`
           });
         });
@@ -296,7 +319,9 @@
                   partName: partLabel,
                   measureNum: measure.number,
                   voiceId: parseInt(voiceId, 10),
-                  message: `Slur #${sNum} stop on ${ev.pitch} has no matching slur start.`,
+                  message: isEs
+                    ? `El cierre de ligadura de expresión #${sNum} en ${ev.pitch} no tiene inicio correspondiente.`
+                    : `Slur #${sNum} stop on ${ev.pitch} has no matching slur start.`,
                   location: `${partLabel}, M${measure.number}, V${voiceId}`
                 });
               } else {
@@ -313,7 +338,9 @@
                   partName: partLabel,
                   measureNum: openSlurs[sNum].measureNum,
                   voiceId: parseInt(openSlurs[sNum].voiceId, 10),
-                  message: `Slur #${sNum} started on ${openSlurs[sNum].pitch} was overwritten before closing.`,
+                  message: isEs
+                    ? `La ligadura de expresión #${sNum} iniciada en ${openSlurs[sNum].pitch} fue sobrescrita antes de cerrar.`
+                    : `Slur #${sNum} started on ${openSlurs[sNum].pitch} was overwritten before closing.`,
                   location: `${partLabel}, M${openSlurs[sNum].measureNum}, V${openSlurs[sNum].voiceId}`
                 });
               }
@@ -336,7 +363,9 @@
           partName: partLabel,
           measureNum: slur.measureNum,
           voiceId: parseInt(slur.voiceId, 10),
-          message: `Slur #${slur.number} started on ${slur.pitch} is never closed before the end of the part.`,
+          message: isEs
+            ? `La ligadura de expresión #${slur.number} iniciada en ${slur.pitch} nunca cierra antes del fin de la parte.`
+            : `Slur #${slur.number} started on ${slur.pitch} is never closed before the end of the part.`,
           location: `${partLabel}, M${slur.measureNum}, V${slur.voiceId}`
         });
       });
@@ -374,7 +403,9 @@
                   partName: partLabel,
                   measureNum: measure.number,
                   voiceId: parseInt(voiceId, 10),
-                  message: `Tuplet stop without a matching tuplet start in voice ${voiceId}.`,
+                  message: isEs
+                    ? `Cierre de grupo irregular sin inicio correspondiente en la voz ${voiceId}.`
+                    : `Tuplet stop without a matching tuplet start in voice ${voiceId}.`,
                   location: `${partLabel}, M${measure.number}, V${voiceId}`
                 });
               } else {
@@ -386,7 +417,9 @@
                     partName: partLabel,
                     measureNum: measure.number,
                     voiceId: parseInt(voiceId, 10),
-                    message: `Tuplet closed with ${active.count} member(s) (expected at least ${active.expected}).`,
+                    message: isEs
+                      ? `El grupo irregular cerró con ${active.count} miembro(s) (se esperaban al menos ${active.expected}).`
+                      : `Tuplet closed with ${active.count} member(s) (expected at least ${active.expected}).`,
                     location: `${partLabel}, M${measure.number}, V${voiceId}`
                   });
                 }
@@ -405,7 +438,9 @@
           partName: partLabel,
           measureNum: active.measureNum,
           voiceId: parseInt(active.voiceId, 10),
-          message: `Tuplet started in M${active.measureNum} is never terminated.`,
+          message: isEs
+            ? `El grupo irregular iniciado en C${active.measureNum} nunca cierra.`
+            : `Tuplet started in M${active.measureNum} is never terminated.`,
           location: `${partLabel}, M${active.measureNum}, V${active.voiceId}`
         });
       });
@@ -432,9 +467,9 @@
   /**
    * Describe a musical event cleanly for semantic diff output (division-independent).
    */
-  function describeEvent(ev, divisions) {
+  function describeEvent(ev, divisions, isEs = true) {
     const durFrac = eventDurationWhole(ev, divisions).toString();
-    const label = ev.type === 'rest' ? 'Rest' : (ev.pitch || 'Note');
+    const label = ev.type === 'rest' ? (isEs ? 'Silencio' : 'Rest') : (ev.pitch || (isEs ? 'Nota' : 'Note'));
     const flags = [];
     if (ev.isChord) flags.push('chord');
     if (ev.isGrace) flags.push('grace');
@@ -450,7 +485,8 @@
    * Semantic Score Diff: compares two scores by musical structure, normalized rational
    * durations, written pitches, time signatures, voices, and ties/slurs.
    */
-  function diffScores(beforeScore, afterScore) {
+  function diffScores(beforeScore, afterScore, lang = 'es') {
+    const isEs = lang === 'es';
     const diffs = [];
     if (!beforeScore || !afterScore) return diffs;
 
@@ -466,7 +502,7 @@
         diffs.push({
           action: 'REMOVED',
           location: pLabel,
-          details: `Part removed (${(p1.measures || []).length} measures).`
+          details: isEs ? `Parte eliminada (${(p1.measures || []).length} compases).` : `Part removed (${(p1.measures || []).length} measures).`
         });
         return;
       }
@@ -484,7 +520,7 @@
           diffs.push({
             action: 'REMOVED',
             location: `${pLabel}, M${mNum}`,
-            details: `Measure ${mNum} removed.`
+            details: isEs ? `Compás ${mNum} eliminado.` : `Measure ${mNum} removed.`
           });
           return;
         }
@@ -492,7 +528,7 @@
           diffs.push({
             action: 'ADDED',
             location: `${pLabel}, M${mNum}`,
-            details: `Measure ${mNum} added.`
+            details: isEs ? `Compás ${mNum} agregado.` : `Measure ${mNum} added.`
           });
           return;
         }
@@ -504,7 +540,7 @@
           diffs.push({
             action: 'CHANGED',
             location: `${pLabel}, M${mNum}`,
-            details: `Time signature changed: ${ts1 || 'inherited'} -> ${ts2 || 'inherited'}.`
+            details: isEs ? `Indicación de compás modificada: ${ts1 || 'heredada'} -> ${ts2 || 'heredada'}.` : `Time signature changed: ${ts1 || 'inherited'} -> ${ts2 || 'inherited'}.`
           });
         }
 
@@ -525,7 +561,7 @@
             diffs.push({
               action: 'REMOVED',
               location: `${pLabel}, M${mNum}, V${vId}`,
-              details: `Voice ${vId} removed (${ev1.length} event(s)).`
+              details: isEs ? `Voz ${vId} eliminada (${ev1.length} evento(s)).` : `Voice ${vId} removed (${ev1.length} event(s)).`
             });
             return;
           }
@@ -533,7 +569,7 @@
             diffs.push({
               action: 'ADDED',
               location: `${pLabel}, M${mNum}, V${vId}`,
-              details: `Voice ${vId} added (${ev2.length} event(s)).`
+              details: isEs ? `Voz ${vId} agregada (${ev2.length} evento(s)).` : `Voice ${vId} added (${ev2.length} event(s)).`
             });
             return;
           }
@@ -546,14 +582,14 @@
             if (n1 && !n2) {
               diffs.push({
                 action: 'REMOVED',
-                location: `${pLabel}, M${mNum}, V${vId}, Event ${i + 1}`,
-                details: `Removed ${describeEvent(n1, div1)}.`
+                location: isEs ? `${pLabel}, C${mNum}, V${vId}, Evento ${i + 1}` : `${pLabel}, M${mNum}, V${vId}, Event ${i + 1}`,
+                details: isEs ? `Eliminado: ${describeEvent(n1, div1, true)}.` : `Removed ${describeEvent(n1, div1, false)}.`
               });
             } else if (!n1 && n2) {
               diffs.push({
                 action: 'ADDED',
-                location: `${pLabel}, M${mNum}, V${vId}, Event ${i + 1}`,
-                details: `Added ${describeEvent(n2, div2)}.`
+                location: isEs ? `${pLabel}, C${mNum}, V${vId}, Evento ${i + 1}` : `${pLabel}, M${mNum}, V${vId}, Event ${i + 1}`,
+                details: isEs ? `Agregado: ${describeEvent(n2, div2, true)}.` : `Added ${describeEvent(n2, div2, false)}.`
               });
             } else if (n1 && n2) {
               const d1 = eventDurationWhole(n1, div1);
@@ -571,8 +607,8 @@
               if (changed) {
                 diffs.push({
                   action: 'CHANGED',
-                  location: `${pLabel}, M${mNum}, V${vId}, Event ${i + 1}`,
-                  details: `${describeEvent(n1, div1)} -> ${describeEvent(n2, div2)}`
+                  location: isEs ? `${pLabel}, C${mNum}, V${vId}, Evento ${i + 1}` : `${pLabel}, M${mNum}, V${vId}, Event ${i + 1}`,
+                  details: `${describeEvent(n1, div1, isEs)} -> ${describeEvent(n2, div2, isEs)}`
                 });
               }
             }
@@ -586,7 +622,7 @@
         diffs.push({
           action: 'ADDED',
           location: p2.name || p2.id,
-          details: `Part added (${(p2.measures || []).length} measures).`
+          details: isEs ? `Parte agregada (${(p2.measures || []).length} compases).` : `Part added (${(p2.measures || []).length} measures).`
         });
       }
     });

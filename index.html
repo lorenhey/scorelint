@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="es">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>scorelint — Semantic Linter for Digital Music Scores</title>
-  <meta name="description" content="Static semantic linter for MusicXML digital music scores. Checks measure duration budgets using exact rational arithmetic, ties, slurs, tuplets, empty measures, and semantic diffs.">
+  <title>scorelint — Linter semántico para partituras musicales digitales / Semantic Linter for Digital Music Scores</title>
+  <meta name="description" content="Linter semántico estático para partituras digitales MusicXML. Verifica duraciones de compás con aritmética racional exacta, ligaduras, grupos irregulares, compases vacíos y comparaciones semánticas. / Static semantic linter for MusicXML digital music scores. Checks measure duration budgets using exact rational arithmetic, ties, slurs, tuplets, empty measures, and semantic diffs.">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' fill='%23ffffff'/><line x1='4' y1='8' x2='28' y2='8' stroke='%23111111' stroke-width='1.5'/><line x1='4' y1='13' x2='28' y2='13' stroke='%23111111' stroke-width='1.5'/><line x1='4' y1='18' x2='28' y2='18' stroke='%23111111' stroke-width='1.5'/><line x1='4' y1='23' x2='28' y2='23' stroke='%23111111' stroke-width='1.5'/><line x1='22' y1='6' x2='22' y2='25' stroke='%23b81414' stroke-width='2'/><line x1='26' y1='6' x2='26' y2='25' stroke='%23111111' stroke-width='3'/></svg>">
   <script>
     (function () {
@@ -12,6 +12,10 @@
         var saved = localStorage.getItem('scorelint-theme');
         if (saved === 'light' || saved === 'dark') {
           document.documentElement.setAttribute('data-theme', saved);
+        }
+        var savedLang = localStorage.getItem('scorelint-lang');
+        if (savedLang === 'en' || savedLang === 'es') {
+          document.documentElement.setAttribute('lang', savedLang);
         }
       } catch (e) {}
     })();
@@ -22,24 +26,28 @@
 
   <header class="site-header">
     <div class="masthead-row">
-      <h1 class="site-title">scorelint <span class="site-version">v2.0.0</span></h1>
+      <h1 class="site-title">scorelint <span class="site-version">v0.8.2</span></h1>
       <div class="header-right">
-        <nav class="header-links" aria-label="Primary links">
-          <a href="#inspection">Inspector</a>
-          <a href="#diff">Semantic Diff</a>
-          <a href="#rules">Rules</a>
-          <a href="#cli-usage">Python CLI</a>
-          <a href="https://github.com/lorenhey/scorelint" target="_blank" rel="noopener">Source on GitHub</a>
+        <nav class="header-links" aria-label="Enlaces principales" data-i18n-aria="navAria">
+          <a href="#inspection" data-i18n="navInspector">Inspector</a>
+          <a href="#diff" data-i18n="navDiff">Diff semántico</a>
+          <a href="#rules" data-i18n="navRules">Reglas</a>
+          <a href="#cli-usage" data-i18n="navCli">CLI en Python</a>
+          <a href="https://github.com/lorenhey/scorelint" target="_blank" rel="noopener" data-i18n="navGithub">Código en GitHub</a>
         </nav>
-        <div class="theme-switcher" role="group" aria-label="Color theme">
-          <button type="button" class="theme-btn" data-theme-choice="system" aria-pressed="true">System</button>
-          <button type="button" class="theme-btn" data-theme-choice="dark" aria-pressed="false">Dark</button>
-          <button type="button" class="theme-btn" data-theme-choice="light" aria-pressed="false">Light</button>
+        <div class="lang-switcher" role="group" aria-label="Idioma / Language">
+          <button type="button" class="lang-btn" data-lang-choice="es" aria-pressed="true">ES</button>
+          <button type="button" class="lang-btn" data-lang-choice="en" aria-pressed="false">EN</button>
+        </div>
+        <div class="theme-switcher" role="group" aria-label="Tema de color" data-i18n-aria="themeAria">
+          <button type="button" class="theme-btn" data-theme-choice="system" aria-pressed="true" data-i18n="themeSystem">Sistema</button>
+          <button type="button" class="theme-btn" data-theme-choice="dark" aria-pressed="false" data-i18n="themeDark">Oscuro</button>
+          <button type="button" class="theme-btn" data-theme-choice="light" aria-pressed="false" data-i18n="themeLight">Claro</button>
         </div>
       </div>
     </div>
-    <p class="site-tagline">
-      Static semantic linter for MusicXML digital music scores. Verifies measure duration budgets with exact rational arithmetic, tie/slur pairing, tuplet balance, and empty measures without imposing compositional preferences.
+    <p class="site-tagline" data-i18n="siteTagline">
+      Linter semántico estático para partituras digitales MusicXML. Verifica duraciones de compás con aritmética racional exacta, emparejamiento de ligaduras de prolongación y expresión, balance de grupos irregulares y compases vacíos sin imponer preferencias compositivas.
     </p>
   </header>
 
@@ -47,48 +55,48 @@
 
     <aside class="sidebar">
       <fieldset class="control-group">
-        <legend>Score input</legend>
-        <label for="scoreSelect" class="field-label">Built-in excerpt or test fixture</label>
+        <legend data-i18n="scoreInputLegend">Entrada de partitura</legend>
+        <label for="scoreSelect" class="field-label" data-i18n="scoreSelectLabel">Extracto integrado o caso de prueba</label>
         <select id="scoreSelect" class="native-select"></select>
 
         <div id="dropZone" class="file-drop">
-          <p class="file-drop-hint">Drop a local <code>.musicxml</code>, <code>.xml</code>, or exported <code>.json</code> score here, or choose a file. Parsing runs locally in your browser.</p>
+          <p class="file-drop-hint" data-i18n-html="dropHint">Arrastrá un archivo local <code>.musicxml</code>, <code>.xml</code> o <code>.json</code> exportado acá, o elegí un archivo. El análisis se ejecuta localmente en tu navegador.</p>
           <input type="file" id="fileInput" class="file-input-hidden" accept=".musicxml,.xml,.json">
-          <label for="fileInput" class="btn-editorial">Choose file…</label>
+          <label for="fileInput" class="btn-editorial" data-i18n="chooseFile">Elegir archivo…</label>
         </div>
         <p id="loadNotice" class="inline-notice" aria-live="polite"></p>
       </fieldset>
 
       <section class="sidebar-section" aria-labelledby="loadedScoreHeading">
-        <h2 id="loadedScoreHeading" class="sidebar-heading">Loaded score</h2>
+        <h2 id="loadedScoreHeading" class="sidebar-heading" data-i18n="loadedScoreHeading">Partitura cargada</h2>
         <dl class="meta-list">
-          <dt>Work</dt>
+          <dt data-i18n="metaWorkLabel">Obra</dt>
           <dd id="metaWork">—</dd>
-          <dt>Composer / source</dt>
+          <dt data-i18n="metaComposerLabel">Compositor / fuente</dt>
           <dd id="metaComposer">—</dd>
-          <dt>Parts</dt>
+          <dt data-i18n="metaPartsLabel">Partes</dt>
           <dd id="metaParts">—</dd>
-          <dt>Total measures</dt>
+          <dt data-i18n="metaMeasuresLabel">Total de compases</dt>
           <dd id="metaMeasures">—</dd>
-          <dt>Lint result</dt>
+          <dt data-i18n="metaResultLabel">Resultado del análisis</dt>
           <dd id="metaResult">—</dd>
         </dl>
         <div class="btn-row">
-          <button id="btnExportJson" type="button" class="btn-editorial">Export JSON</button>
-          <button id="btnCopyReport" type="button" class="btn-editorial">Copy report</button>
+          <button id="btnExportJson" type="button" class="btn-editorial" data-i18n="btnExportJson">Exportar JSON</button>
+          <button id="btnCopyReport" type="button" class="btn-editorial" data-i18n="btnCopyReport">Copiar reporte</button>
         </div>
         <p id="actionNotice" class="inline-notice" aria-live="polite"></p>
       </section>
 
-      <nav class="sidebar-section" aria-label="Document sections">
-        <h2 class="sidebar-heading">Contents</h2>
+      <nav class="sidebar-section" aria-label="Secciones del documento" data-i18n-aria="tocAria">
+        <h2 class="sidebar-heading" data-i18n="tocHeading">Contenidos</h2>
         <ul class="toc-list">
-          <li><a href="#inspection">1. Proof-sheet inspection</a></li>
-          <li><a href="#findings">2. Critical findings</a></li>
-          <li><a href="#diff">3. Semantic score diff</a></li>
-          <li><a href="#rules">4. Rule catalog</a></li>
-          <li><a href="#cli-usage">5. Python CLI &amp; local usage</a></li>
-          <li><a href="#notes">6. Rational timing model</a></li>
+          <li><a href="#inspection" data-i18n="toc1">1. Inspección de hoja de prueba</a></li>
+          <li><a href="#findings" data-i18n="toc2">2. Hallazgos críticos</a></li>
+          <li><a href="#diff" data-i18n="toc3">3. Diff semántico de partituras</a></li>
+          <li><a href="#rules" data-i18n="toc4">4. Catálogo de reglas</a></li>
+          <li><a href="#cli-usage" data-i18n="toc5">5. CLI en Python y uso local</a></li>
+          <li><a href="#notes" data-i18n="toc6">6. Modelo de tiempos racionales</a></li>
         </ul>
       </nav>
     </aside>
@@ -96,45 +104,45 @@
     <main class="document-body">
 
       <section id="inspection" class="doc-section">
-        <h2 id="scoreTitle">Loading score…</h2>
+        <h2 id="scoreTitle" data-i18n="loadingScore">Cargando partitura…</h2>
         <p id="scoreDesc" class="score-desc"></p>
         <p id="lintStatusLine" class="lint-status-line"></p>
 
         <div class="proof-sheet-frame">
-          <canvas id="canvasStaves" class="proof-canvas" aria-label="Proof-sheet staff visualization with linter annotations"></canvas>
+          <canvas id="canvasStaves" class="proof-canvas" aria-label="Visualización de pentagramas con anotaciones del linter" data-i18n-aria="canvasAria"></canvas>
         </div>
 
-        <div class="proof-legend" aria-label="Notation legend">
-          <span class="legend-item"><span class="swatch swatch-v1"></span> Voice 1</span>
-          <span class="legend-item"><span class="swatch swatch-v2"></span> Voice 2</span>
-          <span class="legend-item"><span class="swatch swatch-err"></span> Error (duration / unmatched span)</span>
-          <span class="legend-item"><span class="swatch swatch-warn"></span> Warning (pitch mismatch / empty measure)</span>
+        <div class="proof-legend" aria-label="Leyenda de notación" data-i18n-aria="legendAria">
+          <span class="legend-item"><span class="swatch swatch-v1"></span> <span data-i18n="legendV1">Voz 1</span></span>
+          <span class="legend-item"><span class="swatch swatch-v2"></span> <span data-i18n="legendV2">Voz 2</span></span>
+          <span class="legend-item"><span class="swatch swatch-err"></span> <span data-i18n="legendErr">Error (duración / rango sin emparejar)</span></span>
+          <span class="legend-item"><span class="swatch swatch-warn"></span> <span data-i18n="legendWarn">Advertencia (altura distinta / compás vacío)</span></span>
         </div>
       </section>
 
       <section id="findings" class="doc-section">
-        <h2>Critical findings</h2>
+        <h2 data-i18n="findingsHeading">Hallazgos críticos</h2>
         <div id="findingsContainer"></div>
       </section>
 
       <section id="diff" class="doc-section">
-        <h2>Semantic score diff</h2>
-        <p class="notes-text">
-          Compares two scores at the musical event level (parts, measures, time signatures, voices, written pitches, normalized whole-note durations, and ties/slurs), ignoring layout formatting and raw XML <code>divisions</code> changes.
+        <h2 data-i18n="diffHeading">Diff semántico de partituras</h2>
+        <p class="notes-text" data-i18n-html="diffIntro">
+          Compara dos partituras a nivel de eventos musicales (partes, compases, indicaciones de compás, voces, alturas escritas, duraciones normalizadas en fracciones de redonda y ligaduras), ignorando el formato de maquetación y cambios crudos de <code>divisions</code> en XML.
         </p>
 
         <div class="diff-controls">
           <div class="diff-field">
-            <label for="diffBaseSelect" class="field-label">Base score (A)</label>
+            <label for="diffBaseSelect" class="field-label" data-i18n="diffBaseLabel">Partitura base (A)</label>
             <select id="diffBaseSelect" class="native-select"></select>
           </div>
           <div class="diff-field">
-            <label for="diffCompareSelect" class="field-label">Comparison score (B)</label>
+            <label for="diffCompareSelect" class="field-label" data-i18n="diffCompareLabel">Partitura a comparar (B)</label>
             <select id="diffCompareSelect" class="native-select"></select>
           </div>
           <div>
             <input type="file" id="diffFileInput" class="file-input-hidden" accept=".musicxml,.xml,.json">
-            <label for="diffFileInput" class="btn-editorial">Load B from file…</label>
+            <label for="diffFileInput" class="btn-editorial" data-i18n="loadBFile">Cargar B desde archivo…</label>
           </div>
         </div>
         <p id="diffNotice" class="inline-notice" aria-live="polite"></p>
@@ -143,19 +151,19 @@
       </section>
 
       <section id="rules" class="doc-section">
-        <h2>Rule catalog</h2>
-        <p class="notes-text">
-          Rules distinguish structural errors from editorial warnings. Stylistic choices such as dissonances, voice crossings, or parallel fifths are intentionally not flagged under the default ruleset.
+        <h2 data-i18n="rulesHeading">Catálogo de reglas</h2>
+        <p class="notes-text" data-i18n="rulesIntro">
+          Las reglas distinguen errores estructurales de advertencias editoriales. Las decisiones estilísticas como disonancias, cruces de voces o quintas paralelas no se marcan deliberadamente en el conjunto de reglas por defecto.
         </p>
         <div class="table-wrap">
           <table class="editorial-table">
             <thead>
               <tr>
-                <th>Rule ID</th>
-                <th>Category</th>
-                <th>Default</th>
-                <th>Description</th>
-                <th>Rationale</th>
+                <th data-i18n="colRuleId">ID de regla</th>
+                <th data-i18n="colCategory">Categoría</th>
+                <th data-i18n="colDefault">Por defecto</th>
+                <th data-i18n="colDescription">Descripción</th>
+                <th data-i18n="colRationale">Fundamento</th>
               </tr>
             </thead>
             <tbody id="rulesTableBody"></tbody>
@@ -164,9 +172,9 @@
       </section>
 
       <section id="cli-usage" class="doc-section">
-        <h2>Python CLI &amp; local usage</h2>
-        <p class="notes-text">
-          The repository includes a Python package and CLI (<code>scorelint</code>) for batch checking MusicXML files, exporting JSON or HTML reports, and diffing score revisions from the terminal or CI pipelines.
+        <h2 data-i18n="cliHeading">CLI en Python y uso local</h2>
+        <p class="notes-text" data-i18n-html="cliIntro">
+          El repositorio incluye un paquete de Python y una CLI (<code>scorelint</code>) para verificar lotes de archivos MusicXML, exportar reportes en JSON o HTML y comparar revisiones de partituras desde la terminal o pipelines de CI.
         </p>
         <pre class="cli-block"><code>git clone https://github.com/lorenhey/scorelint.git
 cd scorelint
@@ -181,12 +189,12 @@ scorelint demo</code></pre>
       </section>
 
       <section id="notes" class="doc-section">
-        <h2>Rational timing model</h2>
-        <p class="notes-text">
-          MusicXML expresses event durations as integers relative to the active <code>divisions</code> per quarter note. Converting durations to floating-point beats accumulates rounding drift (for instance, triplets summing to <code>3.9999999997</code>). <code>scorelint</code> represents every duration internally as an exact reduced fraction of a whole note:
+        <h2 data-i18n="notesHeading">Modelo de tiempos racionales</h2>
+        <p class="notes-text" data-i18n-html="notesP1">
+          MusicXML expresa las duraciones de eventos como enteros relativos a las <code>divisions</code> activas por negra. Convertir duraciones a tiempos en punto flotante acumula deriva por redondeo (por ejemplo, tresillos que suman <code>3.9999999997</code>). <code>scorelint</code> representa cada duración internamente como una fracción exacta irreducible de una redonda:
         </p>
 
-        <div class="formula-box" role="math" aria-label="Sum of duration_k divided by (4 times divisions) equals beats divided by beat-type">
+        <div class="formula-box" role="math" aria-label="Suma de duration_k dividido por (4 por divisions) igual a beats dividido por beat-type">
           <span>&Sigma;<sub>k=1..N</sub></span>
           <span class="frac">
             <span class="frac-num">duration<sub>k</sub></span>
@@ -197,14 +205,14 @@ scorelint demo</code></pre>
             <span class="frac-num">beats</span>
             <span class="frac-den">beat-type</span>
           </span>
-          <span>(per active voice, excluding chord tones and grace notes)</span>
+          <span data-i18n="formulaNote">(por voz activa, excluyendo notas de acorde y apoyaturas)</span>
         </div>
 
-        <p class="notes-text">
-          For tuplets declared via <code>&lt;time-modification&gt;</code>, the effective rational duration scales by the exact ratio of normal notes to actual notes, preserving barline closure without floating-point tolerances:
+        <p class="notes-text" data-i18n-html="notesP2">
+          Para grupos irregulares declarados mediante <code>&lt;time-modification&gt;</code>, la duración racional efectiva se escala por la razón exacta entre notas normales y notas reales, preservando el cierre de barra de compás sin tolerancias de punto flotante:
         </p>
 
-        <div class="formula-box" role="math" aria-label="Tuplet duration equals nominal duration times normal-notes divided by actual-notes">
+        <div class="formula-box" role="math" aria-label="Duración del grupo irregular igual a duración nominal por normal-notes dividido por actual-notes">
           <span>&Delta;t<sub>tuplet</sub> = &Delta;t<sub>nominal</sub> &times;</span>
           <span class="frac">
             <span class="frac-num">normal-notes</span>
@@ -217,14 +225,14 @@ scorelint demo</code></pre>
   </div>
 
   <footer class="site-footer">
-    <p>
-      <strong>scorelint</strong> v2.0.0 &mdash; Original code, documentation, test fixtures, and static web assets are dedicated to the Public Domain under
+    <p data-i18n-html="footerP1">
+      <strong>scorelint</strong> v0.8.2 &mdash; El código original, la documentación, los archivos de prueba y los recursos web estáticos se dedican al Dominio Público bajo
       <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0 1.0 Universal</a>
       (<a href="LICENSE">LICENSE</a>).
     </p>
-    <p>
-      External Python dependencies installed via package managers (<code>lxml</code>, <code>colorama</code>) retain their respective original licenses.
-      Source repository: <a href="https://github.com/lorenhey/scorelint" target="_blank" rel="noopener">github.com/lorenhey/scorelint</a>.
+    <p data-i18n-html="footerP2">
+      Las dependencias externas de Python instaladas mediante gestores de paquetes (<code>lxml</code>, <code>colorama</code>) conservan sus respectivas licencias originales.
+      Repositorio fuente: <a href="https://github.com/lorenhey/scorelint" target="_blank" rel="noopener">github.com/lorenhey/scorelint</a>.
     </p>
   </footer>
 

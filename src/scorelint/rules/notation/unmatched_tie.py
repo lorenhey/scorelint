@@ -10,8 +10,8 @@ class UnmatchedTieRule(Rule):
         return RuleDefinition(
             id="ties.unmatched",
             category="TIES",
-            description="Checks for ties that start but never stop, or stop without starting.",
-            rationale="A tie must connect two notes. An unmatched tie is structurally invalid and often the result of copy-paste errors or incomplete deletions.",
+            description="Detecta ligaduras de prolongación que inician sin cerrarse o cierran sin haber iniciado. / Checks for ties that start but never stop, or stop without starting.",
+            rationale="Una ligadura de prolongación debe conectar dos notas. Una ligadura sin emparejar es estructuralmente inválida y suele deberse a errores de copiado o borrados incompletos. / A tie must connect two notes. An unmatched tie is structurally invalid and often the result of copy-paste errors or incomplete deletions.",
             default_severity=Severity.ERROR
         )
         
