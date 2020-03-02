@@ -1,7 +1,7 @@
 [project]
 name = "scorelint"
 version = "2.0.0"
-description = "Semantic linter for digital music scores (MusicXML) using exact rational timing"
+description = "Command-line linter for MusicXML scores"
 readme = "README.md"
 requires-python = ">=3.12"
 license = { file = "LICENSE" }
