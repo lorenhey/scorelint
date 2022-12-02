@@ -1,107 +1,84 @@
-# ScoreLint v2.0.0
+# scorelint
 
-[![Live Demo](https://img.shields.io/badge/GitHub%20Pages-Live%20Score%20Workbench-c084fc?style=for-the-badge&logo=github)](https://lorenhey.github.io/scorelint/)
-[![Tests](https://img.shields.io/badge/Tests-Passing%20100%25-brightgreen?style=for-the-badge)](https://github.com/lorenhey/scorelint/actions)
-[![Python](https://img.shields.io/badge/Python-3.12%2B-blue?style=for-the-badge&logo=python)](https://www.python.org/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=for-the-badge)](LICENSE)
+Static semantic linter for digital music scores (**MusicXML 4.0**), available as a Python CLI package and a zero-dependency client-side browser inspector.
 
-An interactive, browser-based semantic linter, engraving quality inspector, and exact rational timing workbench for digital music scores (**MusicXML 4.0**).
-
-Access the interactive zero-backend music score workbench directly in your browser:
-👉 **[https://lorenhey.github.io/scorelint/](https://lorenhey.github.io/scorelint/)**
+Web inspector (GitHub Pages): [https://lorenhey.github.io/scorelint/](https://lorenhey.github.io/scorelint/)
 
 ---
 
-## 🎼 What is ScoreLint?
+## Purpose
 
-`scorelint` finds structural errors, timing discrepancies, and editorial notation defects in digital scores without judging musical aesthetics or rewriting parts:
+`scorelint` inspects digital music scores for structural defects, rhythmic duration mismatches, and unclosed notation spans without imposing stylistic or compositional judgments. Stylistic choices such as dissonances, voice crossings, or parallel fifths are intentionally left unflagged under the default ruleset.
 
 ```bash
-scorelint lint symphony.musicxml
+scorelint lint demo.musicxml
 
-error   Part Violin I M42 V2
+error   Part Violin I M1 V1
 rhythm.measure-duration
-Voice contains 3/4 of notated duration in a 4/4 measure.
+Voice 1 contains 3/4 of notated duration in a 4/4 measure (expected 1).
 
-warning Part Clarinet I M87 V1
+warning Part Violin I M3 V1
 ties.pitch-mismatch
 Tie starts on written F#4 and ends on F4.
 
-2 problems
+error   Part Violin I M3 V1
+slurs.unmatched
+Slur 1 started in M3 was never closed.
+
+3 problems
 ```
 
 ---
 
-## 🚀 Key Features in v2.0.0
+## Browser Inspector (Static Site)
 
-### 1. Zero-Backend Browser Engraving Workbench
-- Runs 100% client-side in semantic HTML5, responsive CSS, KaTeX formulas, and HTML5 Canvas 2D.
-- Drag-and-drop MusicXML parser supporting `.musicxml` and `.xml` files with instant rule evaluation.
-- Exports comprehensive audit reports and score metadata to JSON.
+The repository root (`index.html`, `css/style.css`, `js/`) serves directly on GitHub Pages with no build step and no external CDNs:
 
-### 2. Multi-Panel Canvas 2D Visualizers
-- **Visual Staves & Measure Timeline**:
-  - 5-line staff rendering per part with clef glyphs, barlines, noteheads, and accidentals.
-  - Highlights incomplete measures and broken ties with red/amber boundary boxes.
-- **Semantic Score Diff Visualizer**:
-  - Compares two score revisions musically, ignoring visual layout changes and highlighting added notes (green), removed notes (red), and modified pitches/durations (amber).
-- **Publication Engraving Dials**:
-  - Circular dials for Editorial Health %, Rhythmic Integrity %, Notation Syntax %, and Clean Measure Ratio.
-
-### 3. In-Browser CLI (`scorelint:~$`)
-Embedded terminal shell with command history:
-- `help` — List available commands
-- `scores` — List benchmark score scenarios
-- `load <id>` — Load a score into active linter
-- `lint` — Evaluate engraving rules
-- `rules` — List supported MusicXML engraving rules
-- `diff` — Compare current score against clean reference
-- `metrics` — Display measure counts and problem totals
-- `export` — Download JSON audit report
+- **Proof-sheet staff renderer**: draws 5-line notation staves (treble, bass, and alto clefs), noteheads, accidentals, ledger lines, rests, tie/slur curves, and proofreading markers on flagged measures.
+- **Local MusicXML / JSON loading**: drag-and-drop or file picker parsing `.musicxml`, `.xml`, and exported `.json` scores entirely client-side, accounting for `<chord/>`, `<grace/>`, `<divisions>`, and `<time-modification>`.
+- **Critical findings table**: lists severity (`ERROR` / `WARNING`), musical location, rule ID, and diagnostic message, with JSON export and plain-text report copy.
+- **Semantic score diff**: compares any two catalog excerpts or locally loaded files across parts, measures, time signatures, voices, written pitches, division-normalized rational durations, and ties/slurs.
 
 ---
 
-## 📐 Mathematical & Engraving Foundations
+## Implemented Rules
 
-### 1. Exact Fractional Measure Beat Budget
-$$\sum_{k=1}^{N} \frac{\text{duration}_k}{4 \cdot \text{divisions}} = \frac{\text{beats}}{\text{beat-type}}$$
-Where each voice must account for precisely the declared whole note fraction (e.g. $4/4 = 1$, $3/4 = 3/4$, $6/8 = 3/4$). ScoreLint uses exact rational fractions (`Fraction(n, d)`) to eliminate floating-point drift across long movements.
-
-### 2. Acoustic Pitch Frequency & Equal Temperament
-$$f(d) = 440 \times 2^{\frac{d - 69}{12}} \text{ Hz}$$
-Where $d$ is the MIDI note number ($C4 = 60$, $A4 = 69$). Enharmonic ties ($F\sharp \leftrightarrow G\flat$) must preserve written pitch identity on tied noteheads.
-
-### 3. Tuplet Rational Time Modification
-$$\Delta t_{\text{tuplet}} = \Delta t_{\text{nominal}} \times \left(\frac{\text{normal-notes}}{\text{actual-notes}}\right)$$
-A standard triplet modifies duration by $2/3$, requiring exact numerator/denominator conservation to maintain barlines.
+| Rule ID | Category | Default Severity | Description |
+| :--- | :--- | :--- | :--- |
+| `rhythm.measure-duration` | `RHYTHM` | `ERROR` | Verifies that the exact rational sum of durations per active voice matches the declared time signature (pickup measures exempt). |
+| `ties.pitch-mismatch` | `TIES` | `WARNING` | Flags ties connecting two different written pitches. |
+| `ties.unmatched` | `TIES` | `ERROR` | Flags tie starts without a matching stop, or stops without a preceding start. |
+| `slurs.unmatched` | `SLURS` | `ERROR` | Flags unclosed or orphaned slur spans. |
+| `tuplets.unmatched` | `TUPLETS` | `ERROR` | Flags unclosed tuplets, orphaned stops, or tuplets closing with fewer members than declared. |
+| `structure.empty-measure` | `STRUCTURE` | `WARNING` | Detects measures containing zero notes and zero explicit rests across all voices. |
 
 ---
 
-## 📜 Supported Engraving Rules
+## Rational Timing Model
 
-- **`rhythm.measure-duration`** (`ERROR`): Validates measure duration budget per voice against active time signature.
-- **`ties.pitch-mismatch`** (`WARNING`): Verifies pitch equivalence between tie start note and tie stop note.
-- **`ties.unmatched`** (`ERROR`): Flags tie starts without destination or tie stops without origin.
-- **`slurs.unmatched`** (`ERROR`): Flags unclosed or missing slur curve anchors.
-- **`tuplets.unmatched`** (`ERROR`): Flags unbalanced triplet / tuplet member counts.
-- **`structure.empty-measure`** (`WARNING`): Detects ghost measures lacking notes or rests.
+MusicXML stores durations as integers relative to `<divisions>` per quarter note. To avoid floating-point drift across triplets or long movements, `scorelint` represents every event duration as an exact reduced fraction of a whole note (`Fraction(duration, 4 * divisions)`):
+
+- **Measure budget**: per active voice (excluding `<chord/>` tones and `<grace/>` notes), `sum(duration_k / (4 * divisions)) == beats / beat-type`.
+- **Tuplet modification**: durations scale by `normal-notes / actual-notes` in exact rational arithmetic.
 
 ---
 
-## 🔬 Benchmark Scenarios Included
+## Built-in Browser Excerpts & Fixtures
 
-1. **`benchmark-beethoven-ode-clean`**: Beethoven Symphony No. 9 "Ode to Joy" excerpt (4/4, clean rhythm and correct slurs/ties, Score 100/100, `CLEAN`).
-2. **`pathology-rhythm-incomplete-measure`**: Measure 1 Voice 1 has 3/4 duration in a 4/4 measure (Missing quarter rest, Score 55/100, `ERROR`).
-3. **`pathology-tie-pitch-mismatch`**: Tie starts on written F#4 and resolves to F4 (Pitch mismatch, Score 75/100, `WARNING`).
-4. **`pathology-unmatched-slur-tuplet`**: Phrasing slur unclosed, tuplet stopped with only 2 members (Score 50/100, `ERROR`).
-5. **`pathology-empty-ghost-measure`**: Measure declared with zero musical events, notes, or rests (Score 85/100, `WARNING`).
-6. **`pathology-multi-voice-collision`**: Polyphonic timeline desynchronization with Voice 2 overflowing to 5/4 (Score 45/100, `CRITICAL`).
+1. `demo-scorelint-two-part` — Two-part string demo mirroring `demo.musicxml` (3/4 deficit, tie pitch mismatch, unclosed slur, and deliberately unflagged parallel fifths in Violin II).
+2. `benchmark-beethoven-ode-clean` — Four-measure 4/4 excerpt from Beethoven's Symphony No. 9 (clean reference, 0 findings).
+3. `benchmark-beethoven-ode-revised` — Variant encoded with `divisions=4` plus two deliberate musical edits, for demonstrating division-invariant semantic diffing.
+4. `pathology-rhythm-incomplete-measure` — 3/4 duration in a 4/4 measure (`rhythm.measure-duration`).
+5. `pathology-tie-pitch-mismatch` — Tie from written F#4 to F4 (`ties.pitch-mismatch`).
+6. `pathology-unmatched-slur-tuplet` — Unclosed phrasing slur and 2-note triplet (`slurs.unmatched`, `tuplets.unmatched`).
+7. `pathology-empty-ghost-measure` — Bass-clef 3/4 cello excerpt with an empty second measure (`structure.empty-measure`).
+8. `pathology-multi-voice-collision` — Polyphonic measure where Voice 1 fills 4/4 while Voice 2 overflows to 5/4 (`rhythm.measure-duration`).
 
 ---
 
-## 🛠️ Local Python Development & CLI
+## Local Python Installation & CLI
 
-Install via [uv](https://github.com/astral-sh/uv):
+Requires Python 3.12+. Install in editable mode with [uv](https://github.com/astral-sh/uv):
 
 ```bash
 git clone https://github.com/lorenhey/scorelint.git
@@ -110,25 +87,41 @@ uv venv
 uv pip install -e .
 ```
 
-Run test suite:
+Run the test suite:
+
 ```bash
-python -m unittest discover tests -v
+uv run python -m unittest discover tests -v
 ```
 
 CLI commands:
+
 ```bash
-# Lint a score
+# Lint a MusicXML file
 scorelint lint demo.musicxml
 
-# List supported rules
+# Output JSON or generate a standalone HTML report
+scorelint lint demo.musicxml --format json --html-report report.html
+
+# List all registered rules
 scorelint rules
 
-# Semantic diff between two scores
+# Compare two MusicXML files semantically
 scorelint diff demo.musicxml demo2.musicxml
+
+# Run the built-in synthetic demo
+scorelint demo
 ```
 
 ---
 
-## 📄 License
+## Public Domain Dedication (CC0 1.0 Universal)
 
-MIT License &bull; Copyright &copy; 2026 Loren (`lorenhey`).
+All original source code, tests, synthetic fixtures, documentation, and static web files in this repository are dedicated to the **Public Domain** under **CC0 1.0 Universal (`CC0-1.0`)**.
+
+- Human-readable summary: [https://creativecommons.org/publicdomain/zero/1.0/](https://creativecommons.org/publicdomain/zero/1.0/)
+- Full legal text: [LICENSE](LICENSE)
+
+**Third-party scope:**
+- The four-measure thematic excerpt from Ludwig van Beethoven's *Symphony No. 9* (1824) in `js/sl-catalog.js` is in the historical public domain.
+- The static web interface has zero external third-party runtime dependencies or CDN assets.
+- External Python packages declared in `pyproject.toml` (`lxml`, `colorama`) are installed separately by package managers and retain their respective original licenses.
