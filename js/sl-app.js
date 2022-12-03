@@ -8,13 +8,68 @@
 (function () {
   'use strict';
 
+  const THEME_STORAGE_KEY = 'scorelint-theme';
   const scoreStore = new Map();
   let currentScoreId = null;
   let currentLint = null;
 
   document.addEventListener('DOMContentLoaded', () => {
+    initThemeSwitcher();
     initApp();
   });
+
+  function getSavedThemeChoice() {
+    try {
+      const val = localStorage.getItem(THEME_STORAGE_KEY);
+      if (val === 'light' || val === 'dark') return val;
+    } catch (e) {}
+    return 'system';
+  }
+
+  function applyThemeChoice(choice, persist) {
+    const normalized = choice === 'light' || choice === 'dark' ? choice : 'system';
+    if (normalized === 'system') {
+      document.documentElement.removeAttribute('data-theme');
+      if (persist) {
+        try { localStorage.removeItem(THEME_STORAGE_KEY); } catch (e) {}
+      }
+    } else {
+      document.documentElement.setAttribute('data-theme', normalized);
+      if (persist) {
+        try { localStorage.setItem(THEME_STORAGE_KEY, normalized); } catch (e) {}
+      }
+    }
+
+    document.querySelectorAll('.theme-btn[data-theme-choice]').forEach(btn => {
+      btn.setAttribute('aria-pressed', btn.dataset.themeChoice === normalized ? 'true' : 'false');
+    });
+
+    renderProofSheet();
+  }
+
+  function initThemeSwitcher() {
+    applyThemeChoice(getSavedThemeChoice(), false);
+
+    document.querySelectorAll('.theme-btn[data-theme-choice]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        applyThemeChoice(btn.dataset.themeChoice, true);
+      });
+    });
+
+    if (window.matchMedia) {
+      const mq = window.matchMedia('(prefers-color-scheme: dark)');
+      const onSchemeChange = () => {
+        if (getSavedThemeChoice() === 'system') {
+          renderProofSheet();
+        }
+      };
+      if (mq.addEventListener) {
+        mq.addEventListener('change', onSchemeChange);
+      } else if (mq.addListener) {
+        mq.addListener(onSchemeChange);
+      }
+    }
+  }
 
   function initApp() {
     if (!window.SLCatalog || !window.SLEngine) return;

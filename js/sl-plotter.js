@@ -1,6 +1,6 @@
 /**
  * ScoreLint Proof-Sheet Staff Renderer v2.0.0
- * Draws 5-line notation staves on warm paper with proofreading annotations.
+ * Draws 5-line notation staves using classic light/dark black-and-white palette.
  * Dedicated to the Public Domain under CC0 1.0 Universal:
  * https://creativecommons.org/publicdomain/zero/1.0/
  */
@@ -16,21 +16,45 @@
 
   const DIATONIC = { C: 0, D: 1, E: 2, F: 3, G: 4, A: 5, B: 6 };
 
-  const PALETTE = {
-    paper: '#fdfbf6',
-    staffLine: '#635c52',
-    barline: '#2f2a24',
-    inkV1: '#1b1917',
-    inkV2: '#1e3a5f',
-    inkV3: '#5a4636',
-    mutedText: '#665e52',
-    partLabel: '#221f1b',
-    errorStroke: '#9b2226',
-    errorFill: 'rgba(155, 34, 38, 0.065)',
-    warnStroke: '#8a4b08',
-    warnFill: 'rgba(138, 75, 8, 0.075)',
-    overflowRule: 'rgba(155, 34, 38, 0.55)'
+  let PALETTE = {
+    paper: '#ffffff',
+    staffLine: '#555555',
+    barline: '#111111',
+    inkV1: '#111111',
+    inkV2: '#00478f',
+    inkV3: '#4a4a4a',
+    mutedText: '#5e5e5e',
+    partLabel: '#111111',
+    errorStroke: '#b81414',
+    errorFill: 'rgba(184, 20, 20, 0.06)',
+    warnStroke: '#c45100',
+    warnFill: 'rgba(196, 81, 0, 0.07)',
+    overflowRule: 'rgba(184, 20, 20, 0.6)'
   };
+
+  function syncPaletteFromCss() {
+    if (typeof window === 'undefined' || !window.getComputedStyle) return;
+    const cs = window.getComputedStyle(document.documentElement);
+    const read = (name, fallback) => {
+      const v = cs.getPropertyValue(name);
+      return v && v.trim() ? v.trim() : fallback;
+    };
+    PALETTE = {
+      paper: read('--canvas-bg', '#ffffff'),
+      staffLine: read('--canvas-staff', '#555555'),
+      barline: read('--canvas-barline', '#111111'),
+      inkV1: read('--canvas-v1', '#111111'),
+      inkV2: read('--canvas-v2', '#00478f'),
+      inkV3: read('--canvas-v3', '#4a4a4a'),
+      mutedText: read('--canvas-muted', '#5e5e5e'),
+      partLabel: read('--ink', '#111111'),
+      errorStroke: read('--mark-error', '#b81414'),
+      errorFill: read('--canvas-error-fill', 'rgba(184, 20, 20, 0.06)'),
+      warnStroke: read('--mark-warn', '#c45100'),
+      warnFill: read('--canvas-warn-fill', 'rgba(196, 81, 0, 0.07)'),
+      overflowRule: read('--canvas-overflow', 'rgba(184, 20, 20, 0.6)')
+    };
+  }
 
   function parsePitchParts(pitchStr) {
     if (!pitchStr || typeof pitchStr !== 'string') return null;
@@ -159,6 +183,8 @@
 
   function drawScoreProofSheet(canvas, score, lintResult) {
     if (!canvas || !score || !Array.isArray(score.parts) || score.parts.length === 0) return;
+
+    syncPaletteFromCss();
 
     const parts = score.parts;
     const totalParts = parts.length;
