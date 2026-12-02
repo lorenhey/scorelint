@@ -3,256 +3,217 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>ScoreLint — Semantic MusicXML Linter & Engraving Quality Workbench</title>
-  <meta name="description" content="Interactive browser-based semantic linter for digital music scores (MusicXML). Validates measure durations with exact rational arithmetic, detects broken ties, unmatched slurs, tuplet drifts, and ghost measures.">
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🎼</text></svg>">
-
-  <!-- KaTeX for musical acoustics and rational timing formulas -->
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.css">
-  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.js"></script>
-  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/contrib/auto-render.min.js"></script>
-
+  <title>scorelint — Semantic Linter for Digital Music Scores</title>
+  <meta name="description" content="Static semantic linter for MusicXML digital music scores. Checks measure duration budgets using exact rational arithmetic, ties, slurs, tuplets, empty measures, and semantic diffs.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' fill='%23f6f3eb'/><line x1='4' y1='8' x2='28' y2='8' stroke='%231b1917' stroke-width='1.5'/><line x1='4' y1='13' x2='28' y2='13' stroke='%231b1917' stroke-width='1.5'/><line x1='4' y1='18' x2='28' y2='18' stroke='%231b1917' stroke-width='1.5'/><line x1='4' y1='23' x2='28' y2='23' stroke='%231b1917' stroke-width='1.5'/><line x1='22' y1='6' x2='22' y2='25' stroke='%239b2226' stroke-width='2'/><line x1='26' y1='6' x2='26' y2='25' stroke='%231b1917' stroke-width='3'/></svg>">
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
 
-  <!-- Top Navigation Header -->
-  <header class="app-header">
-    <div class="brand">
-      <span class="brand-icon">🎼</span>
-      <div>
-        <span class="brand-title">ScoreLint</span>
-        <span class="brand-version">v2.0.0</span>
-      </div>
+  <header class="site-header">
+    <div class="masthead-row">
+      <h1 class="site-title">scorelint <span class="site-version">v2.0.0</span></h1>
+      <nav class="header-links" aria-label="Primary links">
+        <a href="#inspection">Inspector</a>
+        <a href="#diff">Semantic Diff</a>
+        <a href="#rules">Rules</a>
+        <a href="#cli-usage">Python CLI</a>
+        <a href="https://github.com/lorenhey/scorelint" target="_blank" rel="noopener">Source on GitHub</a>
+      </nav>
     </div>
-
-    <div class="header-controls">
-      <div class="score-selector-group">
-        <label for="scoreSelect" class="selector-label">Musical Score:</label>
-        <select id="scoreSelect" class="score-select"></select>
-      </div>
-      <div class="btn-group">
-        <button id="btnExportJson" class="btn" title="Export complete score and audit report to JSON">💾 Export JSON</button>
-        <button id="btnCopyVerdict" class="btn" title="Copy editorial verdict to clipboard">📋 Copy Verdict</button>
-      </div>
-    </div>
+    <p class="site-tagline">
+      Static semantic linter for MusicXML digital music scores. Verifies measure duration budgets with exact rational arithmetic, tie/slur pairing, tuplet balance, and empty measures without imposing compositional preferences.
+    </p>
   </header>
 
-  <!-- Main Container -->
-  <main class="app-container">
+  <div class="page-layout">
 
-    <!-- Lint Verdict Banner -->
-    <section class="lint-banner">
-      <div class="score-meta">
-        <h1 id="scoreTitle" class="score-title">Loading Score...</h1>
-        <p id="scoreDesc" class="score-desc">Score description...</p>
-        <div id="scoreInfo" class="score-info"></div>
-      </div>
+    <aside class="sidebar">
+      <fieldset class="control-group">
+        <legend>Score input</legend>
+        <label for="scoreSelect" class="field-label">Built-in excerpt or test fixture</label>
+        <select id="scoreSelect" class="native-select"></select>
 
-      <div class="verdict-box">
-        <div class="score-ring">
-          <div id="scoreHealthVal" class="score-num">--</div>
-          <div class="score-label">Editorial Health</div>
+        <div id="dropZone" class="file-drop">
+          <p class="file-drop-hint">Drop a local <code>.musicxml</code>, <code>.xml</code>, or exported <code>.json</code> score here, or choose a file. Parsing runs locally in your browser.</p>
+          <input type="file" id="fileInput" class="file-input-hidden" accept=".musicxml,.xml,.json">
+          <label for="fileInput" class="btn-editorial">Choose file…</label>
         </div>
-        <div class="verdict-status">
-          <span id="verdictBadge" class="verdict-badge">LINTING</span>
+        <p id="loadNotice" class="inline-notice" aria-live="polite"></p>
+      </fieldset>
+
+      <section class="sidebar-section" aria-labelledby="loadedScoreHeading">
+        <h2 id="loadedScoreHeading" class="sidebar-heading">Loaded score</h2>
+        <dl class="meta-list">
+          <dt>Work</dt>
+          <dd id="metaWork">—</dd>
+          <dt>Composer / source</dt>
+          <dd id="metaComposer">—</dd>
+          <dt>Parts</dt>
+          <dd id="metaParts">—</dd>
+          <dt>Total measures</dt>
+          <dd id="metaMeasures">—</dd>
+          <dt>Lint result</dt>
+          <dd id="metaResult">—</dd>
+        </dl>
+        <div class="btn-row">
+          <button id="btnExportJson" type="button" class="btn-editorial">Export JSON</button>
+          <button id="btnCopyReport" type="button" class="btn-editorial">Copy report</button>
         </div>
-      </div>
-    </section>
+        <p id="actionNotice" class="inline-notice" aria-live="polite"></p>
+      </section>
 
-    <!-- KPI Metric Cards Grid -->
-    <section class="kpi-grid">
-      <div class="kpi-card">
-        <div class="kpi-label">Detected Problems</div>
-        <div class="kpi-value-row">
-          <div id="kpiProblems" class="kpi-value">--</div>
+      <nav class="sidebar-section" aria-label="Document sections">
+        <h2 class="sidebar-heading">Contents</h2>
+        <ul class="toc-list">
+          <li><a href="#inspection">1. Proof-sheet inspection</a></li>
+          <li><a href="#findings">2. Critical findings</a></li>
+          <li><a href="#diff">3. Semantic score diff</a></li>
+          <li><a href="#rules">4. Rule catalog</a></li>
+          <li><a href="#cli-usage">5. Python CLI &amp; local usage</a></li>
+          <li><a href="#notes">6. Rational timing model</a></li>
+        </ul>
+      </nav>
+    </aside>
+
+    <main class="document-body">
+
+      <section id="inspection" class="doc-section">
+        <h2 id="scoreTitle">Loading score…</h2>
+        <p id="scoreDesc" class="score-desc"></p>
+        <p id="lintStatusLine" class="lint-status-line"></p>
+
+        <div class="proof-sheet-frame">
+          <canvas id="canvasStaves" class="proof-canvas" aria-label="Proof-sheet staff visualization with linter annotations"></canvas>
         </div>
-        <div id="kpiProblemsSub" class="kpi-sub">Errors & warnings</div>
-      </div>
 
-      <div class="kpi-card">
-        <div class="kpi-label">Total Measures</div>
-        <div class="kpi-value-row">
-          <div id="kpiMeasures" class="kpi-value">--</div>
+        <div class="proof-legend" aria-label="Notation legend">
+          <span class="legend-item"><span class="swatch swatch-v1"></span> Voice 1</span>
+          <span class="legend-item"><span class="swatch swatch-v2"></span> Voice 2</span>
+          <span class="legend-item"><span class="swatch swatch-err"></span> Error (duration / unmatched span)</span>
+          <span class="legend-item"><span class="swatch swatch-warn"></span> Warning (pitch mismatch / empty measure)</span>
         </div>
-        <div id="kpiMeasuresSub" class="kpi-sub">Across all parts</div>
-      </div>
+      </section>
 
-      <div class="kpi-card">
-        <div class="kpi-label">Engraving Quality</div>
-        <div class="kpi-value-row">
-          <div id="kpiHealth" class="kpi-value">--%</div>
-        </div>
-        <div id="kpiHealthSub" class="kpi-sub">Publication index</div>
-      </div>
+      <section id="findings" class="doc-section">
+        <h2>Critical findings</h2>
+        <div id="findingsContainer"></div>
+      </section>
 
-      <div class="kpi-card">
-        <div class="kpi-label">Tie / Slur Anomalies</div>
-        <div class="kpi-value-row">
-          <div id="kpiTies" class="kpi-value">--</div>
-        </div>
-        <div id="kpiTiesSub" class="kpi-sub">Notation syntax</div>
-      </div>
+      <section id="diff" class="doc-section">
+        <h2>Semantic score diff</h2>
+        <p class="notes-text">
+          Compares two scores at the musical event level (parts, measures, time signatures, voices, written pitches, normalized whole-note durations, and ties/slurs), ignoring layout formatting and raw XML <code>divisions</code> changes.
+        </p>
 
-      <div class="kpi-card">
-        <div class="kpi-label">Rhythmic Discrepancies</div>
-        <div class="kpi-value-row">
-          <div id="kpiRhythm" class="kpi-value">--</div>
-        </div>
-        <div id="kpiRhythmSub" class="kpi-sub">Measure duration delta</div>
-      </div>
-    </section>
-
-    <!-- Tab Navigation -->
-    <nav class="tab-navigation">
-      <button class="nav-tab active" data-tab="staves">🎼 Visual Staves & Timeline</button>
-      <button class="nav-tab" data-tab="diff">🔍 Semantic Score Diff</button>
-      <button class="nav-tab" data-tab="gauges">🧭 Editorial Dials</button>
-      <button class="nav-tab" data-tab="issues">🚨 Editorial Findings</button>
-      <button class="nav-tab" data-tab="rules">📜 Rule Catalog</button>
-      <button class="nav-tab" data-tab="cli">💻 Terminal CLI</button>
-    </nav>
-
-    <!-- Tab Panes -->
-
-    <!-- 1. Staves & Measure Timeline Pane -->
-    <div id="pane-staves" class="tab-pane active">
-      <div class="chart-box">
-        <div class="chart-header">
-          <div class="chart-title">🎼 Interactive Staves, Measure Barlines & Noteheads</div>
-          <div class="chart-legend">
-            <span>🔵 Voice 1</span>
-            <span>🟣 Voice 2</span>
-            <span>🟡 Pitch Mismatch Tie</span>
-            <span>🔴 Measure Duration Deficit</span>
+        <div class="diff-controls">
+          <div class="diff-field">
+            <label for="diffBaseSelect" class="field-label">Base score (A)</label>
+            <select id="diffBaseSelect" class="native-select"></select>
+          </div>
+          <div class="diff-field">
+            <label for="diffCompareSelect" class="field-label">Comparison score (B)</label>
+            <select id="diffCompareSelect" class="native-select"></select>
+          </div>
+          <div>
+            <input type="file" id="diffFileInput" class="file-input-hidden" accept=".musicxml,.xml,.json">
+            <label for="diffFileInput" class="btn-editorial">Load B from file…</label>
           </div>
         </div>
-        <canvas id="canvasStaves" class="chart-canvas" width="1200" height="380"></canvas>
-      </div>
-    </div>
+        <p id="diffNotice" class="inline-notice" aria-live="polite"></p>
+        <p id="diffSummary" class="diff-summary"></p>
+        <div id="diffContainer"></div>
+      </section>
 
-    <!-- 2. Semantic Score Diff Pane -->
-    <div id="pane-diff" class="tab-pane">
-      <div class="chart-box">
-        <div class="chart-header">
-          <div class="chart-title">🔍 Semantic Score Diff (Musical Note & Duration Deltas)</div>
-          <div class="chart-legend">
-            <span>🟢 Added Event</span>
-            <span>🔴 Removed Event</span>
-            <span>🟡 Modified Pitch / Duration</span>
-          </div>
-        </div>
-        <canvas id="canvasDiff" class="chart-canvas" width="1200" height="360"></canvas>
-      </div>
-    </div>
-
-    <!-- 3. Editorial Quality Dials Pane -->
-    <div id="pane-gauges" class="tab-pane">
-      <div class="chart-box">
-        <div class="chart-header">
-          <div class="chart-title">🧭 Publication Engraving Quality & Syntax Dials</div>
-          <div class="chart-legend">
-            <span>🟢 High Conformity (&gt;85%)</span>
-            <span>🟡 Editorial Caution (70-85%)</span>
-            <span>🔴 Severe Defects (&lt;70%)</span>
-          </div>
-        </div>
-        <canvas id="canvasGauges" class="chart-canvas" width="1200" height="340"></canvas>
-      </div>
-    </div>
-
-    <!-- 4. Editorial Findings Pane -->
-    <div id="pane-issues" class="tab-pane">
-      <div class="chart-box">
-        <div class="chart-header">
-          <div class="chart-title">🚨 Editorial Findings & Structural Notation Glitches</div>
-        </div>
-        <div id="findingsList"></div>
-      </div>
-    </div>
-
-    <!-- 5. Rule Catalog Reference Pane -->
-    <div id="pane-rules" class="tab-pane">
-      <div class="chart-box">
-        <div class="chart-header">
-          <div class="chart-title">📜 Supported MusicXML 4.0 Engraving & Structural Rules</div>
-        </div>
-        <div class="table-container">
-          <table class="scorelint-table">
+      <section id="rules" class="doc-section">
+        <h2>Rule catalog</h2>
+        <p class="notes-text">
+          Rules distinguish structural errors from editorial warnings. Stylistic choices such as dissonances, voice crossings, or parallel fifths are intentionally not flagged under the default ruleset.
+        </p>
+        <div class="table-wrap">
+          <table class="editorial-table">
             <thead>
               <tr>
                 <th>Rule ID</th>
                 <th>Category</th>
-                <th>Severity</th>
+                <th>Default</th>
                 <th>Description</th>
-                <th>Editorial Rationale</th>
+                <th>Rationale</th>
               </tr>
             </thead>
             <tbody id="rulesTableBody"></tbody>
           </table>
         </div>
-      </div>
-    </div>
+      </section>
 
-    <!-- 6. In-Browser CLI Terminal Pane -->
-    <div id="pane-cli" class="tab-pane">
-      <div class="cli-box">
-        <div class="cli-topbar">
-          <div class="cli-circle circle-red"></div>
-          <div class="cli-circle circle-yellow"></div>
-          <div class="cli-circle circle-green"></div>
-          <span class="cli-term-title">ScoreLint Terminal Shell — Type &apos;help&apos; for commands</span>
+      <section id="cli-usage" class="doc-section">
+        <h2>Python CLI &amp; local usage</h2>
+        <p class="notes-text">
+          The repository includes a Python package and CLI (<code>scorelint</code>) for batch checking MusicXML files, exporting JSON or HTML reports, and diffing score revisions from the terminal or CI pipelines.
+        </p>
+        <pre class="cli-block"><code>git clone https://github.com/lorenhey/scorelint.git
+cd scorelint
+uv venv
+uv pip install -e .
+
+scorelint lint demo.musicxml
+scorelint lint demo.musicxml --format json --html-report report.html
+scorelint rules
+scorelint diff demo.musicxml demo2.musicxml
+scorelint demo</code></pre>
+      </section>
+
+      <section id="notes" class="doc-section">
+        <h2>Rational timing model</h2>
+        <p class="notes-text">
+          MusicXML expresses event durations as integers relative to the active <code>divisions</code> per quarter note. Converting durations to floating-point beats accumulates rounding drift (for instance, triplets summing to <code>3.9999999997</code>). <code>scorelint</code> represents every duration internally as an exact reduced fraction of a whole note:
+        </p>
+
+        <div class="formula-box" role="math" aria-label="Sum of duration_k divided by (4 times divisions) equals beats divided by beat-type">
+          <span>&Sigma;<sub>k=1..N</sub></span>
+          <span class="frac">
+            <span class="frac-num">duration<sub>k</sub></span>
+            <span class="frac-den">4 &middot; divisions</span>
+          </span>
+          <span>=</span>
+          <span class="frac">
+            <span class="frac-num">beats</span>
+            <span class="frac-den">beat-type</span>
+          </span>
+          <span>(per active voice, excluding chord tones and grace notes)</span>
         </div>
-        <div id="cliTerminal"></div>
-      </div>
-    </div>
 
-    <!-- File Drop Zone -->
-    <div id="dropZone" class="drop-zone">
-      <input type="file" id="fileInput" accept=".musicxml,.xml,.json" style="display:none">
-      <div class="drop-icon">📥</div>
-      <div class="drop-text">Drop MusicXML (.musicxml / .xml) or Score JSON file here</div>
-      <div class="drop-sub">Parses score structure, notes, voices, ties, and evaluates engraving rules instantly in your browser.</div>
-    </div>
+        <p class="notes-text">
+          For tuplets declared via <code>&lt;time-modification&gt;</code>, the effective rational duration scales by the exact ratio of normal notes to actual notes, preserving barline closure without floating-point tolerances:
+        </p>
 
-    <!-- Mathematical & Engraving Foundations -->
-    <section class="forensics-doc">
-      <h2 class="forensics-title">Mathematical & Musicological Engraving Foundations</h2>
-      <p class="finding-desc">
-        ScoreLint utilizes exact rational arithmetic and acoustic frequency calculations to eliminate timing drift and engraving ambiguities:
-      </p>
+        <div class="formula-box" role="math" aria-label="Tuplet duration equals nominal duration times normal-notes divided by actual-notes">
+          <span>&Delta;t<sub>tuplet</sub> = &Delta;t<sub>nominal</sub> &times;</span>
+          <span class="frac">
+            <span class="frac-num">normal-notes</span>
+            <span class="frac-den">actual-notes</span>
+          </span>
+        </div>
+      </section>
 
-      <div class="equation-block">
-        <b>1. Exact Fractional Measure Beat Budget:</b>
-        $$\sum_{k=1}^{N} \frac{\text{duration}_k}{4 \cdot \text{divisions}} = \frac{\text{beats}}{\text{beat-type}}$$
-        Where each voice must account for precisely the declared whole note fraction (e.g. $4/4 = 1$, $3/4 = 3/4$, $6/8 = 3/4$). Floats are forbidden to prevent rhythmic drift across long scores.
-      </div>
+    </main>
+  </div>
 
-      <div class="equation-block">
-        <b>2. Acoustic Pitch Frequency & Equal Temperament:</b>
-        $$f(d) = 440 \times 2^{\frac{d - 69}{12}} \text{ Hz}$$
-        Where $d$ is the MIDI note number ($C4 = 60$, $A4 = 69$). Enharmonic ties ($F\sharp \leftrightarrow G\flat$) must preserve written pitch identity on tied noteheads.
-      </div>
-
-      <div class="equation-block">
-        <b>3. Tuplet Rational Time Modification:</b>
-        $$\Delta t_{\text{tuplet}} = \Delta t_{\text{nominal}} \times \left(\frac{\text{normal-notes}}{\text{actual-notes}}\right)$$
-        For example, a standard triplet modifies duration by $2/3$, requiring exact numerator/denominator conservation to maintain barlines.
-      </div>
-    </section>
-
-  </main>
-
-  <!-- Footer -->
-  <footer class="app-footer">
-    ScoreLint v2.0.0 &bull; Semantic MusicXML Linter & Engraving Quality Workbench &bull; Open Source under MIT License &bull; <a href="https://github.com/lorenhey/scorelint" target="_blank" rel="noopener">GitHub Repository</a>
+  <footer class="site-footer">
+    <p>
+      <strong>scorelint</strong> v2.0.0 &mdash; Original code, documentation, test fixtures, and static web assets are dedicated to the Public Domain under
+      <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0 1.0 Universal</a>
+      (<a href="LICENSE">LICENSE</a>).
+    </p>
+    <p>
+      External Python dependencies installed via package managers (<code>lxml</code>, <code>colorama</code>) retain their respective original licenses.
+      Source repository: <a href="https://github.com/lorenhey/scorelint" target="_blank" rel="noopener">github.com/lorenhey/scorelint</a>.
+    </p>
   </footer>
 
-  <!-- Scripts -->
   <script src="js/sl-engine.js"></script>
   <script src="js/sl-catalog.js"></script>
   <script src="js/sl-plotter.js"></script>
-  <script src="js/sl-cli.js"></script>
   <script src="js/sl-app.js"></script>
 </body>
 </html>

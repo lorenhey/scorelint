@@ -1,7 +1,8 @@
 /**
  * ScoreLint Semantic Linter Engine v2.0.0
- * MusicXML Semantic Model, Exact Rational Timing & Engraving Rules Engine
- * (c) 2026 Loren - MIT License
+ * MusicXML semantic model, exact rational timing, rule evaluation, and semantic diff.
+ * Dedicated to the Public Domain under CC0 1.0 Universal:
+ * https://creativecommons.org/publicdomain/zero/1.0/
  */
 
 (function (root, factory) {
@@ -14,14 +15,19 @@
   'use strict';
 
   /**
-   * Exact Rational Fraction for Musical Timing (eliminates float drift)
+   * Exact rational fraction for musical durations (prevents floating-point drift).
    */
   class Fraction {
     constructor(num, den = 1) {
-      if (den === 0) throw new Error('Division by zero');
+      if (den === 0) throw new Error('Division by zero in rational duration');
       if (den < 0) {
         num = -num;
         den = -den;
+      }
+      if (num === 0) {
+        this.n = 0;
+        this.d = 1;
+        return;
       }
       const g = Fraction.gcd(Math.abs(num), Math.abs(den));
       this.n = Math.round(num / g);
@@ -29,7 +35,14 @@
     }
 
     static gcd(a, b) {
-      return b === 0 ? a : Fraction.gcd(b, a % b);
+      a = Math.abs(a);
+      b = Math.abs(b);
+      while (b !== 0) {
+        const t = b;
+        b = a % b;
+        a = t;
+      }
+      return a || 1;
     }
 
     add(other) {
@@ -57,100 +70,123 @@
   }
 
   /**
-   * Rule Definitions
+   * Active ruleset (aligned with the Python scorelint package).
    */
   const RULES = [
     {
       id: 'rhythm.measure-duration',
       category: 'RHYTHM',
       defaultSeverity: 'ERROR',
-      description: 'Checks if the sum of durations in a voice matches the active time signature.',
-      rationale: 'A structurally valid measure must contain exactly the duration declared by its time signature. Discrepancies indicate an incomplete measure, synchronization error, or missing rest.'
+      description: 'Checks whether the rational sum of durations in each voice matches the active time signature.',
+      rationale: 'A regular measure must contain exactly the whole-note fraction declared by its time signature per active voice. Discrepancies indicate an incomplete measure, overflow, or missing pickup marker.'
     },
     {
       id: 'ties.pitch-mismatch',
       category: 'TIES',
       defaultSeverity: 'WARNING',
-      description: 'Checks if tied notes have matching written pitches.',
-      rationale: 'A tie connects two notes of the same pitch to create a single longer note. If a tie connects different pitches, it is likely intended as a slur, or one note was accidentally altered.'
+      description: 'Checks whether tied notes share the same written pitch.',
+      rationale: 'A tie sustains a single written pitch across rhythmic boundaries. Connecting two distinct written pitches with a tie usually indicates a misplaced slur or an accidental transcription error.'
     },
     {
       id: 'ties.unmatched',
       category: 'TIES',
       defaultSeverity: 'ERROR',
-      description: 'Checks for ties that start but never stop, or stop without starting.',
-      rationale: 'Unterminated ties leave musical duration undefined across bar boundaries.'
+      description: 'Flags tie starts without a closing stop, and tie stops without an opening start.',
+      rationale: 'An unterminated or orphaned tie leaves sustained duration structurally undefined across measure or voice boundaries.'
     },
     {
       id: 'slurs.unmatched',
       category: 'SLURS',
       defaultSeverity: 'ERROR',
-      description: 'Checks for slurs that start but never stop, or stop without starting.',
-      rationale: 'Broken slur curves produce engraving glitches in modern notation renderers.'
+      description: 'Flags slur starts that never close and slur stops without a matching start.',
+      rationale: 'Unmatched slur endpoints produce malformed phrasing spans in MusicXML exporters and notation renderers.'
     },
     {
       id: 'tuplets.unmatched',
       category: 'TUPLETS',
       defaultSeverity: 'ERROR',
-      description: 'Checks for tuplets that start but never stop, or have missing note members.',
-      rationale: 'Unbalanced tuplets cause severe rhythmic drift and measure overflow.'
+      description: 'Flags unclosed tuplets, orphaned tuplet stops, and tuplets closing with fewer members than declared.',
+      rationale: 'Unbalanced tuplets break time-modification ratios and lead to rhythmic drift across subsequent beats.'
     },
     {
       id: 'structure.empty-measure',
       category: 'STRUCTURE',
       defaultSeverity: 'WARNING',
-      description: 'Checks if a measure is completely empty (no voices, rests, or notes).',
-      rationale: 'Empty ghost measures are often leftover artifacts from deletion in notation editors.'
+      description: 'Detects measures that contain zero notes and zero rests across all voices.',
+      rationale: 'Empty measures with no explicit whole-measure rest are typically leftover encoding artifacts from deletion or broken XML export.'
     }
   ];
 
+  function eventDurationWhole(ev, divisions) {
+    if (!ev || ev.isChord || ev.isGrace) return new Fraction(0, 1);
+    const dur = typeof ev.duration === 'number' ? ev.duration : 0;
+    const div = divisions || 1;
+    return new Fraction(dur, div * 4);
+  }
+
   /**
-   * Core Linter Rule Evaluator
+   * Evaluate all built-in rules against a score in the internal representation.
    */
   function lintScore(score) {
     const findings = [];
-    if (!score || !score.parts) return { score, findings, healthScore: 100, summary: {} };
+    if (!score || !Array.isArray(score.parts)) {
+      return {
+        score,
+        findings,
+        status: 'CLEAN',
+        summary: {
+          totalParts: 0,
+          totalMeasures: 0,
+          errorsCount: 0,
+          warningsCount: 0,
+          totalProblems: 0
+        }
+      };
+    }
 
-    // 1. RHYTHM RULE: measure-duration
+    // 1. Structure & Rhythm: empty-measure and measure-duration
     score.parts.forEach(part => {
       let activeTs = { beats: 4, beatType: 4 };
+      const partLabel = part.name || part.id;
 
-      part.measures.forEach(measure => {
+      (part.measures || []).forEach(measure => {
         if (measure.timeSignature) {
           activeTs = measure.timeSignature;
         }
 
         const expectedDuration = new Fraction(activeTs.beats, activeTs.beatType);
+        const voicesObj = measure.voices || {};
 
         if (measure.isPickup || measure.implicit) {
-          return; // Pickups are exempt
+          return;
         }
 
-        // Check if measure is completely empty
-        const totalEventsInMeasure = Object.values(measure.voices).reduce((acc, v) => acc + (v.events ? v.events.length : 0), 0);
-        if (totalEventsInMeasure === 0) {
+        const totalEvents = Object.values(voicesObj).reduce(
+          (acc, v) => acc + (v && Array.isArray(v.events) ? v.events.length : 0),
+          0
+        );
+
+        if (totalEvents === 0) {
           findings.push({
             ruleId: 'structure.empty-measure',
             severity: 'WARNING',
             partId: part.id,
+            partName: partLabel,
             measureNum: measure.number,
             voiceId: null,
-            message: `Measure ${measure.number} is completely empty (contains 0 notes or rests).`,
-            location: `Part ${part.name || part.id} M${measure.number}`
+            message: `Measure ${measure.number} contains 0 notes and 0 rests (missing explicit measure rest).`,
+            location: `${partLabel}, M${measure.number}`
           });
           return;
         }
 
-        // Check durations in each voice
-        Object.entries(measure.voices).forEach(([voiceId, voice]) => {
+        Object.entries(voicesObj).forEach(([voiceId, voice]) => {
+          const events = (voice && voice.events) || [];
           let voiceDur = new Fraction(0, 1);
           const divisions = measure.divisions || 1;
 
-          voice.events.forEach(ev => {
-            // Note/Rest duration in quarter notes = dur / divisions
-            // Fraction in whole notes = dur / (divisions * 4)
-            const durWhole = new Fraction(ev.duration, divisions * 4);
-            voiceDur = voiceDur.add(durWhole);
+          events.forEach(ev => {
+            voiceDur = voiceDur.add(eventDurationWhole(ev, divisions));
           });
 
           if (!voiceDur.equals(expectedDuration) && voiceDur.toFloat() > 0) {
@@ -158,188 +194,234 @@
               ruleId: 'rhythm.measure-duration',
               severity: 'ERROR',
               partId: part.id,
+              partName: partLabel,
               measureNum: measure.number,
               voiceId: parseInt(voiceId, 10),
               message: `Voice ${voiceId} contains ${voiceDur.toString()} of notated duration in a ${activeTs.beats}/${activeTs.beatType} measure (expected ${expectedDuration.toString()}).`,
-              location: `Part ${part.name || part.id} M${measure.number} V${voiceId}`
+              location: `${partLabel}, M${measure.number}, V${voiceId}`
             });
           }
         });
       });
     });
 
-    // 2. NOTATION RULE: ties.pitch-mismatch & ties.unmatched
+    // 2. Ties: ties.pitch-mismatch and ties.unmatched
     score.parts.forEach(part => {
-      const activeTies = {}; // key: voiceId -> note
+      const partLabel = part.name || part.id;
+      const openTiesByVoice = {}; // voiceId -> Array<{ pitch, measureNum }>
 
-      part.measures.forEach(measure => {
-        Object.entries(measure.voices).forEach(([voiceId, voice]) => {
-          voice.events.forEach(ev => {
-            if (ev.type === 'note') {
-              if (ev.tieStop) {
-                if (activeTies[voiceId]) {
-                  const startNote = activeTies[voiceId];
-                  delete activeTies[voiceId];
+      (part.measures || []).forEach(measure => {
+        Object.entries(measure.voices || {}).forEach(([voiceId, voice]) => {
+          if (!openTiesByVoice[voiceId]) openTiesByVoice[voiceId] = [];
 
-                  if (startNote.pitch !== ev.pitch) {
-                    findings.push({
-                      ruleId: 'ties.pitch-mismatch',
-                      severity: 'WARNING',
-                      partId: part.id,
-                      measureNum: measure.number,
-                      voiceId: parseInt(voiceId, 10),
-                      message: `Tie starts on written ${startNote.pitch} and ends on ${ev.pitch}.`,
-                      location: `Part ${part.name || part.id} M${measure.number} V${voiceId}`
-                    });
-                  }
+          ((voice && voice.events) || []).forEach(ev => {
+            if (ev.type !== 'note') return;
+
+            if (ev.tieStop) {
+              const queue = openTiesByVoice[voiceId];
+              if (queue.length > 0) {
+                const exactIdx = queue.findIndex(t => t.pitch === ev.pitch);
+                if (exactIdx !== -1) {
+                  queue.splice(exactIdx, 1);
                 } else {
+                  const startNote = queue.shift();
                   findings.push({
-                    ruleId: 'ties.unmatched',
-                    severity: 'ERROR',
+                    ruleId: 'ties.pitch-mismatch',
+                    severity: 'WARNING',
                     partId: part.id,
+                    partName: partLabel,
                     measureNum: measure.number,
                     voiceId: parseInt(voiceId, 10),
-                    message: `Tie stop on ${ev.pitch} without corresponding start note.`,
-                    location: `Part ${part.name || part.id} M${measure.number} V${voiceId}`
+                    message: `Tie starts on written ${startNote.pitch} (M${startNote.measureNum}) and stops on written ${ev.pitch} (M${measure.number}).`,
+                    location: `${partLabel}, M${measure.number}, V${voiceId}`
                   });
                 }
+              } else {
+                findings.push({
+                  ruleId: 'ties.unmatched',
+                  severity: 'ERROR',
+                  partId: part.id,
+                  partName: partLabel,
+                  measureNum: measure.number,
+                  voiceId: parseInt(voiceId, 10),
+                  message: `Tie stop on written ${ev.pitch} has no preceding tie start in voice ${voiceId}.`,
+                  location: `${partLabel}, M${measure.number}, V${voiceId}`
+                });
               }
+            }
 
-              if (ev.tieStart) {
-                activeTies[voiceId] = ev;
-              }
+            if (ev.tieStart) {
+              openTiesByVoice[voiceId].push({
+                pitch: ev.pitch,
+                measureNum: ev.measureNum || measure.number
+              });
             }
           });
         });
       });
 
-      // Leftover open ties
-      Object.entries(activeTies).forEach(([voiceId, startNote]) => {
-        findings.push({
-          ruleId: 'ties.unmatched',
-          severity: 'ERROR',
-          partId: part.id,
-          measureNum: startNote.measureNum,
-          voiceId: parseInt(voiceId, 10),
-          message: `Tie starts on written ${startNote.pitch} but is never closed before end of score.`,
-          location: `Part ${part.name || part.id} M${startNote.measureNum} V${voiceId}`
+      Object.entries(openTiesByVoice).forEach(([voiceId, queue]) => {
+        queue.forEach(startNote => {
+          findings.push({
+            ruleId: 'ties.unmatched',
+            severity: 'ERROR',
+            partId: part.id,
+            partName: partLabel,
+            measureNum: startNote.measureNum,
+            voiceId: parseInt(voiceId, 10),
+            message: `Tie started on written ${startNote.pitch} is never closed before the end of the part.`,
+            location: `${partLabel}, M${startNote.measureNum}, V${voiceId}`
+          });
         });
       });
     });
 
-    // 3. NOTATION RULE: slurs.unmatched
+    // 3. Slurs: slurs.unmatched
     score.parts.forEach(part => {
-      let openSlur = null;
+      const partLabel = part.name || part.id;
+      const openSlurs = {}; // slurNumber -> { measureNum, voiceId, pitch, number }
 
-      part.measures.forEach(measure => {
-        Object.entries(measure.voices).forEach(([voiceId, voice]) => {
-          voice.events.forEach(ev => {
-            if (ev.type === 'note') {
-              if (ev.slurStart) {
-                openSlur = { measureNum: measure.number, voiceId, pitch: ev.pitch, number: ev.slurNumber || 1 };
+      (part.measures || []).forEach(measure => {
+        Object.entries(measure.voices || {}).forEach(([voiceId, voice]) => {
+          ((voice && voice.events) || []).forEach(ev => {
+            if (ev.type !== 'note') return;
+            const sNum = String(ev.slurNumber || 1);
+
+            if (ev.slurStop) {
+              if (!openSlurs[sNum]) {
+                findings.push({
+                  ruleId: 'slurs.unmatched',
+                  severity: 'ERROR',
+                  partId: part.id,
+                  partName: partLabel,
+                  measureNum: measure.number,
+                  voiceId: parseInt(voiceId, 10),
+                  message: `Slur #${sNum} stop on ${ev.pitch} has no matching slur start.`,
+                  location: `${partLabel}, M${measure.number}, V${voiceId}`
+                });
+              } else {
+                delete openSlurs[sNum];
               }
-              if (ev.slurStop) {
-                if (!openSlur) {
-                  findings.push({
-                    ruleId: 'slurs.unmatched',
-                    severity: 'ERROR',
-                    partId: part.id,
-                    measureNum: measure.number,
-                    voiceId: parseInt(voiceId, 10),
-                    message: `Slur stop without matching start.`,
-                    location: `Part ${part.name || part.id} M${measure.number} V${voiceId}`
-                  });
-                } else {
-                  openSlur = null;
-                }
+            }
+
+            if (ev.slurStart) {
+              if (openSlurs[sNum]) {
+                findings.push({
+                  ruleId: 'slurs.unmatched',
+                  severity: 'ERROR',
+                  partId: part.id,
+                  partName: partLabel,
+                  measureNum: openSlurs[sNum].measureNum,
+                  voiceId: parseInt(openSlurs[sNum].voiceId, 10),
+                  message: `Slur #${sNum} started on ${openSlurs[sNum].pitch} was overwritten before closing.`,
+                  location: `${partLabel}, M${openSlurs[sNum].measureNum}, V${openSlurs[sNum].voiceId}`
+                });
               }
+              openSlurs[sNum] = {
+                measureNum: measure.number,
+                voiceId,
+                pitch: ev.pitch,
+                number: sNum
+              };
             }
           });
         });
       });
 
-      if (openSlur) {
+      Object.values(openSlurs).forEach(slur => {
         findings.push({
           ruleId: 'slurs.unmatched',
           severity: 'ERROR',
           partId: part.id,
-          measureNum: openSlur.measureNum,
-          voiceId: parseInt(openSlur.voiceId, 10),
-          message: `Slur (number ${openSlur.number}) started on ${openSlur.pitch} but never closed.`,
-          location: `Part ${part.name || part.id} M${openSlur.measureNum} V${openSlur.voiceId}`
+          partName: partLabel,
+          measureNum: slur.measureNum,
+          voiceId: parseInt(slur.voiceId, 10),
+          message: `Slur #${slur.number} started on ${slur.pitch} is never closed before the end of the part.`,
+          location: `${partLabel}, M${slur.measureNum}, V${slur.voiceId}`
         });
-      }
+      });
     });
 
-    // 4. NOTATION RULE: tuplets.unmatched
+    // 4. Tuplets: tuplets.unmatched
     score.parts.forEach(part => {
-      let activeTuplet = null;
+      const partLabel = part.name || part.id;
+      const openTupletsByVoice = {};
 
-      part.measures.forEach(measure => {
-        Object.entries(measure.voices).forEach(([voiceId, voice]) => {
-          voice.events.forEach(ev => {
-            if (ev.type === 'note') {
-              if (ev.tupletStart) {
-                activeTuplet = { measureNum: measure.number, voiceId, count: 1 };
-              } else if (activeTuplet) {
-                activeTuplet.count++;
-              }
-              if (ev.tupletStop) {
-                if (activeTuplet && activeTuplet.count < 3) {
+      (part.measures || []).forEach(measure => {
+        Object.entries(measure.voices || {}).forEach(([voiceId, voice]) => {
+          ((voice && voice.events) || []).forEach(ev => {
+            if (ev.isChord || ev.isGrace) return;
+            if (ev.type !== 'note' && ev.type !== 'rest') return;
+
+            if (ev.tupletStart) {
+              openTupletsByVoice[voiceId] = {
+                measureNum: measure.number,
+                voiceId,
+                count: 1,
+                expected: ev.actualNotes || 3
+              };
+            } else if (openTupletsByVoice[voiceId]) {
+              openTupletsByVoice[voiceId].count += 1;
+            }
+
+            if (ev.tupletStop) {
+              const active = openTupletsByVoice[voiceId];
+              if (!active) {
+                findings.push({
+                  ruleId: 'tuplets.unmatched',
+                  severity: 'ERROR',
+                  partId: part.id,
+                  partName: partLabel,
+                  measureNum: measure.number,
+                  voiceId: parseInt(voiceId, 10),
+                  message: `Tuplet stop without a matching tuplet start in voice ${voiceId}.`,
+                  location: `${partLabel}, M${measure.number}, V${voiceId}`
+                });
+              } else {
+                if (active.count < active.expected) {
                   findings.push({
                     ruleId: 'tuplets.unmatched',
                     severity: 'ERROR',
                     partId: part.id,
+                    partName: partLabel,
                     measureNum: measure.number,
                     voiceId: parseInt(voiceId, 10),
-                    message: `Tuplet closed with incomplete member count (${activeTuplet.count} notes).`,
-                    location: `Part ${part.name || part.id} M${measure.number} V${voiceId}`
+                    message: `Tuplet closed with ${active.count} member(s) (expected at least ${active.expected}).`,
+                    location: `${partLabel}, M${measure.number}, V${voiceId}`
                   });
                 }
-                activeTuplet = null;
+                delete openTupletsByVoice[voiceId];
               }
             }
           });
         });
       });
 
-      if (activeTuplet) {
+      Object.values(openTupletsByVoice).forEach(active => {
         findings.push({
           ruleId: 'tuplets.unmatched',
           severity: 'ERROR',
           partId: part.id,
-          measureNum: activeTuplet.measureNum,
-          voiceId: parseInt(activeTuplet.voiceId, 10),
-          message: `Tuplet started in M${activeTuplet.measureNum} but was never terminated.`,
-          location: `Part ${part.name || part.id} M${activeTuplet.measureNum} V${activeTuplet.voiceId}`
+          partName: partLabel,
+          measureNum: active.measureNum,
+          voiceId: parseInt(active.voiceId, 10),
+          message: `Tuplet started in M${active.measureNum} is never terminated.`,
+          location: `${partLabel}, M${active.measureNum}, V${active.voiceId}`
         });
-      }
+      });
     });
-
-    // Compute Health Score
-    let healthScore = 100;
-    findings.forEach(f => {
-      if (f.severity === 'ERROR') healthScore -= 20;
-      else if (f.severity === 'WARNING') healthScore -= 10;
-      else if (f.severity === 'STYLE') healthScore -= 5;
-    });
-    healthScore = Math.max(0, Math.min(100, healthScore));
 
     const errorsCount = findings.filter(f => f.severity === 'ERROR').length;
     const warningsCount = findings.filter(f => f.severity === 'WARNING').length;
-
-    let verdict = 'CLEAN';
-    if (errorsCount > 0) verdict = 'ERRORS DETECTED';
-    else if (warningsCount > 0) verdict = 'WARNINGS FOUND';
+    const status = errorsCount > 0 ? 'ERRORS' : (warningsCount > 0 ? 'WARNINGS' : 'CLEAN');
 
     return {
       score,
       findings,
-      healthScore,
-      verdict,
+      status,
       summary: {
-        totalMeasures: score.parts.reduce((acc, p) => acc + p.measures.length, 0),
         totalParts: score.parts.length,
+        totalMeasures: score.parts.reduce((acc, p) => acc + (p.measures ? p.measures.length : 0), 0),
         errorsCount,
         warningsCount,
         totalProblems: findings.length
@@ -348,7 +430,25 @@
   }
 
   /**
-   * Semantic Score Diff Tool (Compares two scores and identifies musical modifications)
+   * Describe a musical event cleanly for semantic diff output (division-independent).
+   */
+  function describeEvent(ev, divisions) {
+    const durFrac = eventDurationWhole(ev, divisions).toString();
+    const label = ev.type === 'rest' ? 'Rest' : (ev.pitch || 'Note');
+    const flags = [];
+    if (ev.isChord) flags.push('chord');
+    if (ev.isGrace) flags.push('grace');
+    if (ev.tieStart) flags.push('tie-start');
+    if (ev.tieStop) flags.push('tie-stop');
+    if (ev.slurStart) flags.push('slur-start');
+    if (ev.slurStop) flags.push('slur-stop');
+    const suffix = flags.length ? ` [${flags.join(', ')}]` : '';
+    return `${label} (${durFrac})${suffix}`;
+  }
+
+  /**
+   * Semantic Score Diff: compares two scores by musical structure, normalized rational
+   * durations, written pitches, time signatures, voices, and ties/slurs.
    */
   function diffScores(beforeScore, afterScore) {
     const diffs = [];
@@ -356,109 +456,262 @@
 
     const parts1 = beforeScore.parts || [];
     const parts2 = afterScore.parts || [];
+    const matchedPart2Ids = new Set();
 
-    // Compare common parts
     parts1.forEach((p1, pIdx) => {
-      const p2 = parts2[pIdx] || parts2.find(p => p.id === p1.id);
+      const p2 = parts2.find(p => p.id === p1.id) || parts2[pIdx];
+      const pLabel = p1.name || p1.id;
+
       if (!p2) {
-        diffs.push({ action: 'REMOVED_PART', message: `Removed Part ${p1.name || p1.id}` });
+        diffs.push({
+          action: 'REMOVED',
+          location: pLabel,
+          details: `Part removed (${(p1.measures || []).length} measures).`
+        });
         return;
       }
+      matchedPart2Ids.add(p2.id);
 
-      p1.measures.forEach((m1, mIdx) => {
-        const m2 = p2.measures[mIdx];
-        if (!m2) {
-          diffs.push({ action: 'REMOVED_MEASURE', message: `Removed Measure ${m1.number} in ${p1.name}` });
+      const m1Map = new Map((p1.measures || []).map(m => [m.number, m]));
+      const m2Map = new Map((p2.measures || []).map(m => [m.number, m]));
+      const allMeasureNums = Array.from(new Set([...m1Map.keys(), ...m2Map.keys()])).sort((a, b) => a - b);
+
+      allMeasureNums.forEach(mNum => {
+        const m1 = m1Map.get(mNum);
+        const m2 = m2Map.get(mNum);
+
+        if (m1 && !m2) {
+          diffs.push({
+            action: 'REMOVED',
+            location: `${pLabel}, M${mNum}`,
+            details: `Measure ${mNum} removed.`
+          });
+          return;
+        }
+        if (!m1 && m2) {
+          diffs.push({
+            action: 'ADDED',
+            location: `${pLabel}, M${mNum}`,
+            details: `Measure ${mNum} added.`
+          });
           return;
         }
 
-        // Compare notes in Voice 1
-        const ev1 = (m1.voices[1] && m1.voices[1].events) || [];
-        const ev2 = (m2.voices[1] && m2.voices[1].events) || [];
-
-        if (ev1.length !== ev2.length) {
+        // Compare declared time signature when both specify one
+        const ts1 = m1.timeSignature ? `${m1.timeSignature.beats}/${m1.timeSignature.beatType}` : null;
+        const ts2 = m2.timeSignature ? `${m2.timeSignature.beats}/${m2.timeSignature.beatType}` : null;
+        if (ts1 !== ts2 && (ts1 || ts2)) {
           diffs.push({
-            action: 'EVENT_COUNT_CHANGED',
-            message: `Part ${p1.name} M${m1.number}: Event count changed from ${ev1.length} to ${ev2.length}`
+            action: 'CHANGED',
+            location: `${pLabel}, M${mNum}`,
+            details: `Time signature changed: ${ts1 || 'inherited'} -> ${ts2 || 'inherited'}.`
           });
         }
 
-        for (let i = 0; i < Math.min(ev1.length, ev2.length); i++) {
-          const n1 = ev1[i];
-          const n2 = ev2[i];
-          if (n1.pitch !== n2.pitch || n1.duration !== n2.duration) {
+        const v1Obj = m1.voices || {};
+        const v2Obj = m2.voices || {};
+        const voiceIds = Array.from(new Set([...Object.keys(v1Obj), ...Object.keys(v2Obj)])).sort(
+          (a, b) => Number(a) - Number(b)
+        );
+
+        const div1 = m1.divisions || 1;
+        const div2 = m2.divisions || 1;
+
+        voiceIds.forEach(vId => {
+          const ev1 = (v1Obj[vId] && v1Obj[vId].events) || [];
+          const ev2 = (v2Obj[vId] && v2Obj[vId].events) || [];
+
+          if (ev1.length > 0 && ev2.length === 0) {
             diffs.push({
-              action: 'MODIFIED_NOTE',
-              message: `Part ${p1.name} M${m1.number} Event #${i + 1}: ${n1.pitch || 'Rest'} (${n1.duration}div) ➔ ${n2.pitch || 'Rest'} (${n2.duration}div)`
+              action: 'REMOVED',
+              location: `${pLabel}, M${mNum}, V${vId}`,
+              details: `Voice ${vId} removed (${ev1.length} event(s)).`
             });
+            return;
           }
-        }
+          if (ev1.length === 0 && ev2.length > 0) {
+            diffs.push({
+              action: 'ADDED',
+              location: `${pLabel}, M${mNum}, V${vId}`,
+              details: `Voice ${vId} added (${ev2.length} event(s)).`
+            });
+            return;
+          }
+
+          const maxLen = Math.max(ev1.length, ev2.length);
+          for (let i = 0; i < maxLen; i++) {
+            const n1 = ev1[i];
+            const n2 = ev2[i];
+
+            if (n1 && !n2) {
+              diffs.push({
+                action: 'REMOVED',
+                location: `${pLabel}, M${mNum}, V${vId}, Event ${i + 1}`,
+                details: `Removed ${describeEvent(n1, div1)}.`
+              });
+            } else if (!n1 && n2) {
+              diffs.push({
+                action: 'ADDED',
+                location: `${pLabel}, M${mNum}, V${vId}, Event ${i + 1}`,
+                details: `Added ${describeEvent(n2, div2)}.`
+              });
+            } else if (n1 && n2) {
+              const d1 = eventDurationWhole(n1, div1);
+              const d2 = eventDurationWhole(n2, div2);
+              const changed =
+                n1.type !== n2.type ||
+                n1.pitch !== n2.pitch ||
+                !d1.equals(d2) ||
+                Boolean(n1.isChord) !== Boolean(n2.isChord) ||
+                Boolean(n1.tieStart) !== Boolean(n2.tieStart) ||
+                Boolean(n1.tieStop) !== Boolean(n2.tieStop) ||
+                Boolean(n1.slurStart) !== Boolean(n2.slurStart) ||
+                Boolean(n1.slurStop) !== Boolean(n2.slurStop);
+
+              if (changed) {
+                diffs.push({
+                  action: 'CHANGED',
+                  location: `${pLabel}, M${mNum}, V${vId}, Event ${i + 1}`,
+                  details: `${describeEvent(n1, div1)} -> ${describeEvent(n2, div2)}`
+                });
+              }
+            }
+          }
+        });
       });
+    });
+
+    parts2.forEach(p2 => {
+      if (!matchedPart2Ids.has(p2.id)) {
+        diffs.push({
+          action: 'ADDED',
+          location: p2.name || p2.id,
+          details: `Part added (${(p2.measures || []).length} measures).`
+        });
+      }
     });
 
     return diffs;
   }
 
   /**
-   * Client-Side MusicXML DOM Parser
+   * Client-side MusicXML (score-partwise) DOM parser.
    */
   function parseMusicXml(xmlString) {
     const parser = new DOMParser();
     const doc = parser.parseFromString(xmlString, 'text/xml');
 
-    const scoreTitle = doc.querySelector('work-title')?.textContent || doc.querySelector('movement-title')?.textContent || 'Untitled Score';
-    const composer = doc.querySelector('creator[type="composer"]')?.textContent || 'Unknown Composer';
+    const parseErr = doc.querySelector('parsererror');
+    if (parseErr) {
+      throw new Error('Malformed XML document: ' + parseErr.textContent.trim().slice(0, 140));
+    }
+
+    if (doc.documentElement && doc.documentElement.tagName === 'score-timewise') {
+      throw new Error('score-timewise MusicXML is not supported in the browser parser; convert to score-partwise first.');
+    }
+
+    const partElements = doc.querySelectorAll('part');
+    if (partElements.length === 0) {
+      throw new Error('No <part> elements found in this XML document.');
+    }
+
+    const workTitle =
+      doc.querySelector('work > work-title')?.textContent?.trim() ||
+      doc.querySelector('movement-title')?.textContent?.trim() ||
+      'Untitled Score';
+    const composer =
+      doc.querySelector('identification > creator[type="composer"]')?.textContent?.trim() ||
+      'Unknown';
 
     const parts = [];
-    const partElements = doc.querySelectorAll('part');
 
-    partElements.forEach(pEl => {
-      const pId = pEl.getAttribute('id') || 'P1';
-      const pName = doc.querySelector(`score-part[id="${pId}"] part-name`)?.textContent || pId;
+    partElements.forEach((pEl, idx) => {
+      const pId = pEl.getAttribute('id') || `P${idx + 1}`;
+      const scorePart = Array.from(doc.querySelectorAll('part-list > score-part')).find(
+        sp => sp.getAttribute('id') === pId
+      );
+      const pName = scorePart?.querySelector('part-name')?.textContent?.trim() || pId;
 
       const measures = [];
       const mElements = pEl.querySelectorAll('measure');
 
       let currentDivisions = 1;
       let currentTimeSig = { beats: 4, beatType: 4 };
+      let currentClef = { sign: 'G', line: 2 };
 
-      mElements.forEach(mEl => {
-        const mNum = parseInt(mEl.getAttribute('number') || '1', 10);
+      mElements.forEach((mEl, mIdx) => {
+        const rawNum = mEl.getAttribute('number');
+        const mNum = rawNum !== null && !Number.isNaN(parseInt(rawNum, 10)) ? parseInt(rawNum, 10) : mIdx + 1;
+
         const divEl = mEl.querySelector('attributes > divisions');
-        if (divEl) currentDivisions = parseInt(divEl.textContent, 10);
+        if (divEl) {
+          const parsedDiv = parseInt(divEl.textContent, 10);
+          if (!Number.isNaN(parsedDiv) && parsedDiv > 0) currentDivisions = parsedDiv;
+        }
 
         const timeEl = mEl.querySelector('attributes > time');
         if (timeEl) {
-          currentTimeSig = {
-            beats: parseInt(timeEl.querySelector('beats')?.textContent || '4', 10),
-            beatType: parseInt(timeEl.querySelector('beat-type')?.textContent || '4', 10)
-          };
+          const beats = parseInt(timeEl.querySelector('beats')?.textContent || '4', 10);
+          const beatType = parseInt(timeEl.querySelector('beat-type')?.textContent || '4', 10);
+          if (!Number.isNaN(beats) && !Number.isNaN(beatType) && beatType > 0) {
+            currentTimeSig = { beats, beatType };
+          }
+        }
+
+        const clefEl = mEl.querySelector('attributes > clef');
+        if (clefEl) {
+          const sign = clefEl.querySelector('sign')?.textContent?.trim() || 'G';
+          const line = parseInt(clefEl.querySelector('line')?.textContent || (sign === 'F' ? '4' : '2'), 10);
+          currentClef = { sign, line: Number.isNaN(line) ? 2 : line };
         }
 
         const isPickup = mEl.getAttribute('implicit') === 'yes' || mNum === 0;
-
         const voices = {};
         const noteEls = mEl.querySelectorAll('note');
 
         noteEls.forEach(nEl => {
           const isRest = nEl.querySelector('rest') !== null;
-          const voiceId = nEl.querySelector('voice')?.textContent || '1';
-          const dur = parseInt(nEl.querySelector('duration')?.textContent || '1', 10);
+          const isChord = nEl.querySelector('chord') !== null;
+          const isGrace = nEl.querySelector('grace') !== null;
+          const voiceId = nEl.querySelector('voice')?.textContent?.trim() || '1';
+          const durText = nEl.querySelector('duration')?.textContent;
+          const dur = isGrace ? 0 : parseInt(durText || '0', 10);
+          const noteType = nEl.querySelector('type')?.textContent?.trim() || null;
+          const dots = nEl.querySelectorAll('dot').length;
 
           let pitch = null;
           if (!isRest) {
-            const step = nEl.querySelector('pitch > step')?.textContent || 'C';
+            const step = nEl.querySelector('pitch > step')?.textContent?.trim() || 'C';
             const alter = parseInt(nEl.querySelector('pitch > alter')?.textContent || '0', 10);
-            const oct = nEl.querySelector('pitch > octave')?.textContent || '4';
-            const acc = alter === 1 ? '#' : (alter === -1 ? 'b' : '');
+            const oct = nEl.querySelector('pitch > octave')?.textContent?.trim() || '4';
+            let acc = '';
+            if (alter === 1) acc = '#';
+            else if (alter === -1) acc = 'b';
+            else if (alter === 2) acc = 'x';
+            else if (alter === -2) acc = 'bb';
             pitch = `${step}${acc}${oct}`;
           }
 
-          const tieStart = nEl.querySelector('tie[type="start"], tied[type="start"]') !== null;
-          const tieStop = nEl.querySelector('tie[type="stop"], tied[type="stop"]') !== null;
-          const slurStart = nEl.querySelector('slur[type="start"]') !== null;
-          const slurStop = nEl.querySelector('slur[type="stop"]') !== null;
-          const tupletStart = nEl.querySelector('time-modification') !== null && nEl.querySelector('notations tuplet[type="start"]') !== null;
+          const tieStart = nEl.querySelector('tie[type="start"], notations tied[type="start"]') !== null;
+          const tieStop = nEl.querySelector('tie[type="stop"], notations tied[type="stop"]') !== null;
+
+          const slurStartEl = nEl.querySelector('notations slur[type="start"]');
+          const slurStopEl = nEl.querySelector('notations slur[type="stop"]');
+          const slurStart = slurStartEl !== null;
+          const slurStop = slurStopEl !== null;
+          const slurNumber =
+            (slurStartEl && slurStartEl.getAttribute('number')) ||
+            (slurStopEl && slurStopEl.getAttribute('number')) ||
+            '1';
+
+          const timeModEl = nEl.querySelector('time-modification');
+          const actualNotes = timeModEl
+            ? parseInt(timeModEl.querySelector('actual-notes')?.textContent || '3', 10)
+            : null;
+          const normalNotes = timeModEl
+            ? parseInt(timeModEl.querySelector('normal-notes')?.textContent || '2', 10)
+            : null;
+          const tupletStart = nEl.querySelector('notations tuplet[type="start"]') !== null;
           const tupletStop = nEl.querySelector('notations tuplet[type="stop"]') !== null;
 
           if (!voices[voiceId]) voices[voiceId] = { events: [] };
@@ -466,13 +719,20 @@
           voices[voiceId].events.push({
             type: isRest ? 'rest' : 'note',
             pitch,
-            duration: dur,
+            duration: Number.isNaN(dur) ? 0 : dur,
+            noteType,
+            dots,
+            isChord,
+            isGrace,
             tieStart,
             tieStop,
             slurStart,
             slurStop,
+            slurNumber,
             tupletStart,
             tupletStop,
+            actualNotes,
+            normalNotes,
             measureNum: mNum
           });
         });
@@ -480,7 +740,8 @@
         measures.push({
           number: mNum,
           divisions: currentDivisions,
-          timeSignature: currentTimeSig,
+          timeSignature: { ...currentTimeSig },
+          clef: { ...currentClef },
           isPickup,
           voices
         });
@@ -489,12 +750,13 @@
       parts.push({
         id: pId,
         name: pName,
+        clef: measures[0]?.clef || { sign: 'G', line: 2 },
         measures
       });
     });
 
     return {
-      title: scoreTitle,
+      workTitle,
       composer,
       parts
     };
@@ -505,6 +767,7 @@
     RULES,
     lintScore,
     diffScores,
-    parseMusicXml
+    parseMusicXml,
+    eventDurationWhole
   };
 });
