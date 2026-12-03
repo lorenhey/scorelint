@@ -5,7 +5,17 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>scorelint — Semantic Linter for Digital Music Scores</title>
   <meta name="description" content="Static semantic linter for MusicXML digital music scores. Checks measure duration budgets using exact rational arithmetic, ties, slurs, tuplets, empty measures, and semantic diffs.">
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' fill='%23f6f3eb'/><line x1='4' y1='8' x2='28' y2='8' stroke='%231b1917' stroke-width='1.5'/><line x1='4' y1='13' x2='28' y2='13' stroke='%231b1917' stroke-width='1.5'/><line x1='4' y1='18' x2='28' y2='18' stroke='%231b1917' stroke-width='1.5'/><line x1='4' y1='23' x2='28' y2='23' stroke='%231b1917' stroke-width='1.5'/><line x1='22' y1='6' x2='22' y2='25' stroke='%239b2226' stroke-width='2'/><line x1='26' y1='6' x2='26' y2='25' stroke='%231b1917' stroke-width='3'/></svg>">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' fill='%23ffffff'/><line x1='4' y1='8' x2='28' y2='8' stroke='%23111111' stroke-width='1.5'/><line x1='4' y1='13' x2='28' y2='13' stroke='%23111111' stroke-width='1.5'/><line x1='4' y1='18' x2='28' y2='18' stroke='%23111111' stroke-width='1.5'/><line x1='4' y1='23' x2='28' y2='23' stroke='%23111111' stroke-width='1.5'/><line x1='22' y1='6' x2='22' y2='25' stroke='%23b81414' stroke-width='2'/><line x1='26' y1='6' x2='26' y2='25' stroke='%23111111' stroke-width='3'/></svg>">
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem('scorelint-theme');
+        if (saved === 'light' || saved === 'dark') {
+          document.documentElement.setAttribute('data-theme', saved);
+        }
+      } catch (e) {}
+    })();
+  </script>
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -13,13 +23,20 @@
   <header class="site-header">
     <div class="masthead-row">
       <h1 class="site-title">scorelint <span class="site-version">v2.0.0</span></h1>
-      <nav class="header-links" aria-label="Primary links">
-        <a href="#inspection">Inspector</a>
-        <a href="#diff">Semantic Diff</a>
-        <a href="#rules">Rules</a>
-        <a href="#cli-usage">Python CLI</a>
-        <a href="https://github.com/lorenhey/scorelint" target="_blank" rel="noopener">Source on GitHub</a>
-      </nav>
+      <div class="header-right">
+        <nav class="header-links" aria-label="Primary links">
+          <a href="#inspection">Inspector</a>
+          <a href="#diff">Semantic Diff</a>
+          <a href="#rules">Rules</a>
+          <a href="#cli-usage">Python CLI</a>
+          <a href="https://github.com/lorenhey/scorelint" target="_blank" rel="noopener">Source on GitHub</a>
+        </nav>
+        <div class="theme-switcher" role="group" aria-label="Color theme">
+          <button type="button" class="theme-btn" data-theme-choice="system" aria-pressed="true">System</button>
+          <button type="button" class="theme-btn" data-theme-choice="dark" aria-pressed="false">Dark</button>
+          <button type="button" class="theme-btn" data-theme-choice="light" aria-pressed="false">Light</button>
+        </div>
+      </div>
     </div>
     <p class="site-tagline">
       Static semantic linter for MusicXML digital music scores. Verifies measure duration budgets with exact rational arithmetic, tie/slur pairing, tuplet balance, and empty measures without imposing compositional preferences.
