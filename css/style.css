@@ -699,6 +699,12 @@ code {
   }
 }
 
+@media (max-width: 720px) {
+  .editorial-table {
+    min-width: 680px;
+  }
+}
+
 @media (max-width: 600px) {
   .site-header,
   .page-layout,

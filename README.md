@@ -13,17 +13,19 @@ Web inspector (GitHub Pages): [https://lorenhey.github.io/scorelint/](https://lo
 ```bash
 scorelint lint demo.musicxml
 
-error   Part Violin I M1 V1
-rhythm.measure-duration
-Voice 1 contains 3/4 of notated duration in a 4/4 measure (expected 1).
+demo.musicxml
 
-warning Part Violin I M3 V1
+warning  Part P1 M3 V1
 ties.pitch-mismatch
 Tie starts on written F#4 and ends on F4.
 
-error   Part Violin I M3 V1
+error  Part P1 M3 V1
 slurs.unmatched
-Slur 1 started in M3 was never closed.
+Slur (number 1) started but never closed.
+
+error  Part P1 M1 V1
+rhythm.measure-duration
+Voice 1 contains 3/4 of notated duration in a 4/4 measure.
 
 3 problems
 ```

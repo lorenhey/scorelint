@@ -553,7 +553,7 @@
                 ctx.fillStyle = PALETTE.errorStroke;
                 ctx.font = 'italic bold 11px Georgia, serif';
                 ctx.textAlign = 'center';
-                ctx.fillText(String(ev.actualNotes || 3), evX + 14, staffTop - 13);
+                ctx.fillText(String(ev.actualNotes || 3), evX + 14, staffTop - 7);
               }
 
               // Pitch readout label cleanly separated from stems
@@ -674,9 +674,10 @@
         if (arc.unmatched) ctx.setLineDash([5, 4]);
 
         const midX = (arc.x1 + arc.x2) / 2;
-        const startY = Math.min(arc.y1, staffTop) - 10;
-        const endY = Math.min(arc.y2, staffTop) - 10;
-        const ctrlY = Math.min(startY, endY) - 18;
+        const slurLift = arc.unmatched ? 18 : 10;
+        const startY = Math.min(arc.y1, staffTop) - slurLift;
+        const endY = Math.min(arc.y2, staffTop) - slurLift;
+        const ctrlY = Math.min(startY, endY) - (arc.unmatched ? 14 : 18);
         ctx.beginPath();
         ctx.moveTo(arc.x1, startY);
         ctx.quadraticCurveTo(midX, ctrlY, arc.x2, endY);
